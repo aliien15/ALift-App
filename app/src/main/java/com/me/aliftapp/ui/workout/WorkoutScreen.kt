@@ -2,6 +2,7 @@ package com.me.aliftapp.ui.workout
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
@@ -340,14 +341,22 @@ fun WorkoutScreen(
 
         // Exercise search sub-menu
         if (isSearchingExercise) {
-            ModalBottomSheet(onDismissRequest = { isSearchingExercise = false }) {
+            ModalBottomSheet(
+                onDismissRequest = { isSearchingExercise = false },
+                containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                contentColor = MaterialTheme.colorScheme.surfaceVariant,
+            ) {
                 Column {
                     var searchState by rememberSaveable { mutableStateOf("") }
                     OutlinedTextField(
                         value = searchState,
                         onValueChange = { searchState = it },
                         singleLine = true,
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                        modifier =
+                            Modifier.fillMaxWidth()
+                                .padding(horizontal = 16.dp)
+                                .background(MaterialTheme.colorScheme.background)
+                                .border(1.dp, MaterialTheme.colorScheme.outline),
                     )
 
                     val exercises by
