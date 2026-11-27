@@ -2,25 +2,19 @@ package com.me.aliftapp.ui.workout
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -341,46 +335,77 @@ fun WorkoutScreen(
 
         // Exercise search sub-menu
         if (isSearchingExercise) {
+            val searchQuery by exerciseSearchViewModel.searchQuery.collectAsStateWithLifecycle()
+            val exercises by exerciseSearchViewModel.exerciseList.collectAsStateWithLifecycle()
+
             ModalBottomSheet(
-                onDismissRequest = { isSearchingExercise = false },
+                onDismissRequest = {
+                    isSearchingExercise = false
+                    exerciseSearchViewModel.updateSearchQuery("")
+                },
                 containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                contentColor = MaterialTheme.colorScheme.surfaceVariant,
+                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
             ) {
-                Column {
-                    var searchState by rememberSaveable { mutableStateOf("") }
+                Column(modifier = Modifier.fillMaxWidth()) {
                     OutlinedTextField(
-                        value = searchState,
-                        onValueChange = {
-                            searchState = it
-                            exerciseSearchViewModel.updateSearchQuery(searchState)
+                        value = searchQuery,
+                        onValueChange = exerciseSearchViewModel::updateSearchQuery,
+                        placeholder = { Text("Search exercises...") },
+                        leadingIcon = {
+                            Icon(imageVector = Icons.Default.Search, contentDescription = null)
+                        },
+                        trailingIcon = {
+                            if (searchQuery.isNotEmpty()) {
+                                IconButton(
+                                    onClick = { exerciseSearchViewModel.updateSearchQuery("") }
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Close,
+                                        contentDescription = "Clear search",
+                                    )
+                                }
+                            }
                         },
                         singleLine = true,
-                        modifier =
-                            Modifier.fillMaxWidth()
-                                .padding(horizontal = 16.dp)
-                                .background(MaterialTheme.colorScheme.background)
-                                .border(1.dp, MaterialTheme.colorScheme.outline),
+                        shape = RoundedCornerShape(12.dp),
+                        colors =
+                            OutlinedTextFieldDefaults.colors(
+                                focusedContainerColor = MaterialTheme.colorScheme.background,
+                                unfocusedContainerColor = MaterialTheme.colorScheme.background,
+                                focusedBorderColor = MaterialTheme.colorScheme.primary,
+                                unfocusedBorderColor = MaterialTheme.colorScheme.outline,
+                            ),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                     )
 
-                    val exercises by
-                        exerciseSearchViewModel.exerciseList.collectAsStateWithLifecycle()
                     LazyColumn(
                         modifier = Modifier.fillMaxWidth().weight(1f),
                         contentPadding = PaddingValues(16.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        items(items = exercises, key = { it.exercise.exerciseName }) {
-                            Button(
+                        items(items = exercises, key = { it.exercise.exerciseName }) { item ->
+                            OutlinedCard(
                                 onClick = { /* TODO */ },
                                 modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(12.dp),
                                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                                 colors =
-                                    ButtonDefaults.buttonColors(
+                                    CardDefaults.outlinedCardColors(
                                         containerColor = MaterialTheme.colorScheme.background,
-                                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                                        contentColor = MaterialTheme.colorScheme.onBackground,
                                     ),
                             ) {
-                                Text(it.exercise.exerciseName)
+                                Column(
+                                    modifier =
+                                        Modifier.fillMaxWidth()
+                                            .padding(horizontal = 16.dp, vertical = 14.dp)
+                                ) {
+                                    Text(
+                                        text = item.exercise.exerciseName,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Medium,
+                                    )
+                                }
                             }
                         }
                     }
