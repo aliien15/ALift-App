@@ -385,7 +385,15 @@ fun WorkoutScreen(
                     ) {
                         items(items = exercises, key = { it.exercise.exerciseName }) { item ->
                             OutlinedCard(
-                                onClick = { /* TODO */ },
+                                onClick = {
+                                    workout?.session?.let { activeSession ->
+                                        workoutViewModel.addSetToSession(
+                                            activeSession.sessionId,
+                                            item.exercise.exerciseName,
+                                        )
+                                        isSearchingExercise = false
+                                    }
+                                },
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(12.dp),
                                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
