@@ -15,10 +15,12 @@ interface ExerciseDao {
     @Insert suspend fun insertAllExercises(exercises: List<Exercise>)
 
     @Transaction
-    @Query("SELECT * FROM exercise")
+    @Query("SELECT * FROM exercise ORDER BY exerciseName")
     fun getAllExercisesWithEquipment(): Flow<List<ExerciseWithEquipment>>
 
     @Transaction
-    @Query("SELECT * FROM exercise WHERE exerciseName LIKE '%' || :query || '%'")
+    @Query(
+        "SELECT * FROM exercise WHERE exerciseName LIKE '%' || :query || '%' ORDER BY exerciseName"
+    )
     fun getAllSearchedExercisesWithEquipment(query: String): Flow<List<ExerciseWithEquipment>>
 }

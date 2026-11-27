@@ -350,7 +350,10 @@ fun WorkoutScreen(
                     var searchState by rememberSaveable { mutableStateOf("") }
                     OutlinedTextField(
                         value = searchState,
-                        onValueChange = { searchState = it },
+                        onValueChange = {
+                            searchState = it
+                            exerciseSearchViewModel.updateSearchQuery(searchState)
+                        },
                         singleLine = true,
                         modifier =
                             Modifier.fillMaxWidth()
