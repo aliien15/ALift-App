@@ -51,7 +51,7 @@ fun WorkoutScreen(
         }
 
     val completedSetColor =
-        if (isSystemInDarkTheme()) {
+        if (settings?.isDarkMode ?: isSystemInDarkTheme()) {
             Color(0xFF2E7D32)
         } else {
             Color(0xFFC8E6C9)
