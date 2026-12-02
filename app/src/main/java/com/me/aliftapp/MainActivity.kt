@@ -18,11 +18,13 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import com.me.aliftapp.data.repository.ExerciseRepository
 import com.me.aliftapp.data.repository.WorkoutRepository
 import com.me.aliftapp.ui.settings.SettingsScreen
 import com.me.aliftapp.ui.settings.SettingsViewModel
 import com.me.aliftapp.ui.theme.ALiftAppTheme
 import com.me.aliftapp.ui.workout.ActiveWorkoutViewModel
+import com.me.aliftapp.ui.workout.ExerciseSearchViewModel
 import com.me.aliftapp.ui.workout.WorkoutScreen
 
 class MainActivity : ComponentActivity() {
@@ -56,6 +58,18 @@ class MainActivity : ComponentActivity() {
                         }
                 )
 
+            val exerciseSearchViewModel: ExerciseSearchViewModel =
+                viewModel(
+                    factory =
+                        object : ViewModelProvider.Factory {
+                            @Suppress("UNCHECKED_CAST")
+                            override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                                val repository = ExerciseRepository(database.exerciseDao())
+                                return ExerciseSearchViewModel(repository) as T
+                            }
+                        }
+                )
+
             ALiftAppTheme(darkTheme = settings.isDarkMode) {
                 val navController = rememberNavController()
                 NavHost(
@@ -69,7 +83,8 @@ class MainActivity : ComponentActivity() {
                 ) {
                     composable(Routes.WORKOUT) {
                         WorkoutScreen(
-                            viewModel = workoutViewModel,
+                            workoutViewModel = workoutViewModel,
+                            exerciseSearchViewModel = exerciseSearchViewModel,
                             onOpenSettings = {
                                 navController.navigate(Routes.SETTINGS) { launchSingleTop = true }
                             },

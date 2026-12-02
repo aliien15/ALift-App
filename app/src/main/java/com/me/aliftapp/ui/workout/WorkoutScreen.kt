@@ -8,16 +8,13 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -30,14 +27,21 @@ import com.me.aliftapp.data.local.preferences.AppSettings
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.delay
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun WorkoutScreen(viewModel: ActiveWorkoutViewModel, onOpenSettings: () -> Unit) {
-    val workout by viewModel.workoutState.collectAsStateWithLifecycle()
-    val settings by viewModel.settingsState.collectAsStateWithLifecycle()
+fun WorkoutScreen(
+    workoutViewModel: ActiveWorkoutViewModel,
+    exerciseSearchViewModel: ExerciseSearchViewModel,
+    onOpenSettings: () -> Unit,
+) {
+    val workout by workoutViewModel.workoutState.collectAsStateWithLifecycle()
+    val settings by workoutViewModel.settingsState.collectAsStateWithLifecycle()
 
     // Rest timer state
-    val isRestTimerActive by viewModel.isRestTimerActive.collectAsStateWithLifecycle()
-    val restTimeRemaining by viewModel.restTimeRemaining.collectAsStateWithLifecycle()
+    val isRestTimerActive by workoutViewModel.isRestTimerActive.collectAsStateWithLifecycle()
+    val restTimeRemaining by workoutViewModel.restTimeRemaining.collectAsStateWithLifecycle()
+
+    var isSearchingExercise by remember { mutableStateOf(false) }
 
     var currentTime by remember { mutableLongStateOf(System.currentTimeMillis()) }
 
@@ -47,7 +51,7 @@ fun WorkoutScreen(viewModel: ActiveWorkoutViewModel, onOpenSettings: () -> Unit)
         }
 
     val completedSetColor =
-        if (isSystemInDarkTheme()) {
+        if (settings?.isDarkMode ?: isSystemInDarkTheme()) {
             Color(0xFF2E7D32)
         } else {
             Color(0xFFC8E6C9)
@@ -128,7 +132,7 @@ fun WorkoutScreen(viewModel: ActiveWorkoutViewModel, onOpenSettings: () -> Unit)
                                 modifier = Modifier.padding(end = 4.dp, bottom = 4.dp),
                                 onClick = {
                                     workout?.session?.let { activeSession ->
-                                        viewModel.removeExerciseFromSession(
+                                        workoutViewModel.removeExerciseFromSession(
                                             activeSession.sessionId,
                                             exerciseName,
                                         )
@@ -155,7 +159,7 @@ fun WorkoutScreen(viewModel: ActiveWorkoutViewModel, onOpenSettings: () -> Unit)
                                     enableDismissFromStartToEnd = false,
                                     onDismiss = { dismissValue ->
                                         if (dismissValue == SwipeToDismissBoxValue.EndToStart) {
-                                            viewModel.deleteSetById(workoutSet.setId)
+                                            workoutViewModel.deleteSetById(workoutSet.setId)
                                         }
                                     },
                                     backgroundContent = {
@@ -183,7 +187,7 @@ fun WorkoutScreen(viewModel: ActiveWorkoutViewModel, onOpenSettings: () -> Unit)
                                                 val isNowComplete = !workoutSet.isCompleted
                                                 val updatedSet =
                                                     workoutSet.copy(isCompleted = isNowComplete)
-                                                viewModel.updateSet(updatedSet)
+                                                workoutViewModel.updateSet(updatedSet)
 
                                                 val autoStart =
                                                     settings?.autoStartRestTimer
@@ -193,7 +197,7 @@ fun WorkoutScreen(viewModel: ActiveWorkoutViewModel, onOpenSettings: () -> Unit)
                                                         ?: AppSettings.DEFAULT_REST_TIMER_SECONDS
 
                                                 if (isNowComplete && autoStart) {
-                                                    viewModel.startRestTimer(timerSeconds)
+                                                    workoutViewModel.startRestTimer(timerSeconds)
                                                 }
                                             },
                                         colors =
@@ -230,11 +234,7 @@ fun WorkoutScreen(viewModel: ActiveWorkoutViewModel, onOpenSettings: () -> Unit)
             // New add exercise button
             item(key = "add_exercise_button") {
                 OutlinedButton(
-                    onClick = {
-                        viewModel.generateDummyWorkoutForUi()
-
-                        /* TODO: Add exercise searching sub-menu */
-                    },
+                    onClick = { isSearchingExercise = true },
                     modifier = Modifier.fillMaxWidth(),
                     colors =
                         ButtonDefaults.buttonColors(
@@ -265,7 +265,7 @@ fun WorkoutScreen(viewModel: ActiveWorkoutViewModel, onOpenSettings: () -> Unit)
                 Button(
                     onClick = {
                         workout?.session?.let { activeSession ->
-                            viewModel.discardSession(activeSession)
+                            workoutViewModel.discardSession(activeSession)
                         }
                         // TODO: back to the main menu with confirmation menu
                     },
@@ -314,7 +314,7 @@ fun WorkoutScreen(viewModel: ActiveWorkoutViewModel, onOpenSettings: () -> Unit)
                 Button(
                     onClick = {
                         workout?.session?.let { activeSession ->
-                            viewModel.finishSession(activeSession)
+                            workoutViewModel.finishSession(activeSession)
                         }
                         // TODO: Confirmation screen with workout finishing screen
                     },
@@ -329,6 +329,94 @@ fun WorkoutScreen(viewModel: ActiveWorkoutViewModel, onOpenSettings: () -> Unit)
                         ),
                 ) {
                     Text("✓")
+                }
+            }
+        }
+
+        // Exercise search sub-menu
+        if (isSearchingExercise) {
+            val searchQuery by exerciseSearchViewModel.searchQuery.collectAsStateWithLifecycle()
+            val exercises by exerciseSearchViewModel.exerciseList.collectAsStateWithLifecycle()
+
+            ModalBottomSheet(
+                onDismissRequest = {
+                    isSearchingExercise = false
+                    exerciseSearchViewModel.updateSearchQuery("")
+                },
+                containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    OutlinedTextField(
+                        value = searchQuery,
+                        onValueChange = exerciseSearchViewModel::updateSearchQuery,
+                        placeholder = { Text("Search exercises...") },
+                        leadingIcon = {
+                            Icon(imageVector = Icons.Default.Search, contentDescription = null)
+                        },
+                        trailingIcon = {
+                            if (searchQuery.isNotEmpty()) {
+                                IconButton(
+                                    onClick = { exerciseSearchViewModel.updateSearchQuery("") }
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Close,
+                                        contentDescription = "Clear search",
+                                    )
+                                }
+                            }
+                        },
+                        singleLine = true,
+                        shape = RoundedCornerShape(12.dp),
+                        colors =
+                            OutlinedTextFieldDefaults.colors(
+                                focusedContainerColor = MaterialTheme.colorScheme.background,
+                                unfocusedContainerColor = MaterialTheme.colorScheme.background,
+                                focusedBorderColor = MaterialTheme.colorScheme.primary,
+                                unfocusedBorderColor = MaterialTheme.colorScheme.outline,
+                            ),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                    )
+
+                    LazyColumn(
+                        modifier = Modifier.fillMaxWidth().weight(1f),
+                        contentPadding = PaddingValues(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        items(items = exercises, key = { it.exercise.exerciseName }) { item ->
+                            OutlinedCard(
+                                onClick = {
+                                    workout?.session?.let { activeSession ->
+                                        workoutViewModel.addSetToSession(
+                                            activeSession.sessionId,
+                                            item.exercise.exerciseName,
+                                        )
+                                        isSearchingExercise = false
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(12.dp),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                                colors =
+                                    CardDefaults.outlinedCardColors(
+                                        containerColor = MaterialTheme.colorScheme.background,
+                                        contentColor = MaterialTheme.colorScheme.onBackground,
+                                    ),
+                            ) {
+                                Column(
+                                    modifier =
+                                        Modifier.fillMaxWidth()
+                                            .padding(horizontal = 16.dp, vertical = 14.dp)
+                                ) {
+                                    Text(
+                                        text = item.exercise.exerciseName,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Medium,
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
