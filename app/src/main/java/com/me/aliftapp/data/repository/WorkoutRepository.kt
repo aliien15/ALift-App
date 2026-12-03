@@ -79,4 +79,7 @@ class WorkoutRepository(
     suspend fun deleteWorkoutSetById(setId: Long) {
         workoutSetDao.deleteWorkoutSetById(setId)
     }
+
+    fun getThreeMostRecentSessions(): Flow<List<SessionWithSets>> =
+        workoutSetDao.getThreeMostRecentSessions()
 }

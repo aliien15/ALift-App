@@ -3,8 +3,11 @@ package com.me.aliftapp.data.local.dao
 import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.Query
+import androidx.room.Transaction
 import androidx.room.Update
+import com.me.aliftapp.data.local.SessionWithSets
 import com.me.aliftapp.data.local.WorkoutSet
+import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface WorkoutSetDao {
@@ -24,4 +27,8 @@ interface WorkoutSetDao {
 
     @Query("DELETE FROM workout_set WHERE sessionId = :sessionId AND exerciseName = :exerciseName")
     suspend fun deleteExerciseForSession(sessionId: Long, exerciseName: String)
+
+    @Transaction
+    @Query("SELECT * FROM workout_session ORDER BY endTimestamp DESC LIMIT 3")
+    fun getThreeMostRecentSessions(): Flow<List<SessionWithSets>>
 }
