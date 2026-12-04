@@ -3,7 +3,6 @@ package com.me.aliftapp.ui.workout
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -18,7 +17,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -50,13 +48,6 @@ fun WorkoutScreen(
     val groupedExercises =
         remember(workout?.workoutSets) {
             workout?.workoutSets?.groupBy { it.exerciseName }?.entries?.toList().orEmpty()
-        }
-
-    val completedSetColor =
-        if (settings?.isDarkMode ?: isSystemInDarkTheme()) {
-            Color(0xFF2E7D32)
-        } else {
-            Color(0xFFC8E6C9)
         }
 
     LaunchedEffect(Unit) {
@@ -153,7 +144,7 @@ fun WorkoutScreen(
                             key(workoutSet.setId) {
                                 val dismissState = rememberSwipeToDismissBoxState()
                                 val backgroundColor =
-                                    if (workoutSet.isCompleted) completedSetColor
+                                    if (workoutSet.isCompleted) MaterialTheme.colorScheme.tertiary
                                     else MaterialTheme.colorScheme.background
 
                                 SwipeToDismissBox(
@@ -289,10 +280,10 @@ fun WorkoutScreen(
                 Surface(
                     shape = ButtonDefaults.shape,
                     color =
-                        if (isRestTimerActive) completedSetColor
+                        if (isRestTimerActive) MaterialTheme.colorScheme.tertiary
                         else MaterialTheme.colorScheme.primary,
                     contentColor =
-                        if (isRestTimerActive) MaterialTheme.colorScheme.onBackground
+                        if (isRestTimerActive) MaterialTheme.colorScheme.onTertiary
                         else MaterialTheme.colorScheme.onPrimary,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                 ) {

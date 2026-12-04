@@ -15,6 +15,10 @@ private val LightColorScheme =
     lightColorScheme(
         primary = BackgroundLight, // Buttons and active switch tracks (Basic White)
         onPrimary = TextLight, // Text inside buttons and active switch thumbs (Black)
+        tertiary =
+            CompletedGreenLight, // Completed sets, rest timer, and calendar workout days (Soft
+        // Green)
+        onTertiary = TextLight, // Text on completed green surfaces (Black)
         surface = HeaderLight, // OutlinedCard background (Light Beige)
         onSurface = TextLight, // Text inside the cards (Black)
         background = BackgroundLight, // Main screen background (Basic White)
@@ -32,6 +36,10 @@ private val DarkColorScheme =
     darkColorScheme(
         primary = BackgroundDark, // Buttons and active switch tracks (Dark Gray)
         onPrimary = TextDark, // Text inside buttons and active switch thumbs (White)
+        tertiary =
+            CompletedGreenDark, // Completed sets, rest timer, and calendar workout days (Deep
+        // Green)
+        onTertiary = TextDark, // Text on completed green surfaces (White)
         surface = HeaderDark, // OutlinedCard background (Lighter Gray)
         onSurface = TextDark, // Text inside the cards (White)
         background = BackgroundDark, // Main screen background (Dark Gray)
