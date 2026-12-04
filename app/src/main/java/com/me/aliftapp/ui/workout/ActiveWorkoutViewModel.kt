@@ -49,12 +49,6 @@ class ActiveWorkoutViewModel(
 
     private var restTimerJob: Job? = null
 
-    init {
-        // TODO: Remove this once the Main Menu is built.
-        // The session should be started via navigation arguments, not on init.
-        startNewSession("New Workout")
-    }
-
     fun startRestTimer(seconds: Int) {
         restTimerJob?.cancel() // Cancel any existing countdown if they tap another set quickly
 

@@ -24,6 +24,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.me.aliftapp.data.local.preferences.AppSettings
+import com.me.aliftapp.util.TimeUtils
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.delay
 
@@ -33,6 +34,7 @@ fun WorkoutScreen(
     workoutViewModel: ActiveWorkoutViewModel,
     exerciseSearchViewModel: ExerciseSearchViewModel,
     onOpenSettings: () -> Unit,
+    onOpenMain: () -> Unit,
 ) {
     val workout by workoutViewModel.workoutState.collectAsStateWithLifecycle()
     val settings by workoutViewModel.settingsState.collectAsStateWithLifecycle()
@@ -267,7 +269,9 @@ fun WorkoutScreen(
                         workout?.session?.let { activeSession ->
                             workoutViewModel.discardSession(activeSession)
                         }
-                        // TODO: back to the main menu with confirmation menu
+
+                        // TODO: confirmation menu
+                        onOpenMain()
                     },
                     modifier = Modifier.size(48.dp),
                     shape = CircleShape,
@@ -298,7 +302,7 @@ fun WorkoutScreen(
                             val s = (restTimeRemaining % 60).toString().padStart(2, '0')
                             "Rest $m:$s"
                         } else {
-                            formatSessionTime(
+                            TimeUtils.formatTime(
                                 workout?.session?.startTimestamp ?: currentTime,
                                 currentTime,
                             )
@@ -316,7 +320,9 @@ fun WorkoutScreen(
                         workout?.session?.let { activeSession ->
                             workoutViewModel.finishSession(activeSession)
                         }
+
                         // TODO: Confirmation screen with workout finishing screen
+                        onOpenMain()
                     },
                     modifier = Modifier.size(48.dp),
                     shape = CircleShape,
@@ -420,24 +426,5 @@ fun WorkoutScreen(
                 }
             }
         }
-    }
-}
-
-internal fun formatSessionTime(startTime: Long, currentTime: Long): String {
-    require(startTime <= currentTime) {
-        "Contract Violation: startTime ($startTime) cannot be greater than currentTime ($currentTime)"
-    }
-
-    val currentMillis = currentTime - startTime
-    val totalSeconds = currentMillis / 1000
-
-    val seconds = (totalSeconds % 60).toString().padStart(2, '0')
-    val minutes = ((totalSeconds / 60) % 60).toString().padStart(2, '0')
-    val hours = (totalSeconds / 3600).toString().padStart(2, '0')
-
-    return if (hours != "00") {
-        "$hours:$minutes:$seconds"
-    } else {
-        "$minutes:$seconds"
     }
 }

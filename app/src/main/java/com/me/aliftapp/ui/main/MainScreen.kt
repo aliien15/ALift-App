@@ -10,27 +10,50 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.me.aliftapp.util.TimeUtils
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.delay
 
 @Composable
-fun MainScreen(mainScreenViewModel: MainScreenViewModel, onOpenSettings: () -> Unit) {
+fun MainScreen(
+    mainScreenViewModel: MainScreenViewModel,
+    onOpenSettings: () -> Unit,
+    onOpenWorkout: () -> Unit,
+) {
     val recentWorkouts by mainScreenViewModel.threeMostRecentWorkouts.collectAsStateWithLifecycle()
+    val activeWorkout by mainScreenViewModel.activeWorkout.collectAsStateWithLifecycle()
+
+    var currentTime by remember { mutableLongStateOf(System.currentTimeMillis()) }
+
+    LaunchedEffect(activeWorkout?.session?.sessionId) {
+        activeWorkout?.let {
+            do {
+                currentTime = System.currentTimeMillis()
+                delay(1.seconds)
+            } while (true)
+        }
+    }
 
     val formattedDate = remember {
         SimpleDateFormat("EEEE, MMM d", Locale.getDefault()).format(Date())
@@ -50,6 +73,7 @@ fun MainScreen(mainScreenViewModel: MainScreenViewModel, onOpenSettings: () -> U
                     color = MaterialTheme.colorScheme.onBackground,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
+                    fontWeight = FontWeight.Bold,
                 )
 
                 Text(
@@ -67,6 +91,11 @@ fun MainScreen(mainScreenViewModel: MainScreenViewModel, onOpenSettings: () -> U
                 contentPadding = PaddingValues(0.dp),
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                 onClick = onOpenSettings,
+                colors =
+                    ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    ),
             ) {
                 Icon(imageVector = Icons.Default.Settings, contentDescription = "Settings")
             }
@@ -77,13 +106,128 @@ fun MainScreen(mainScreenViewModel: MainScreenViewModel, onOpenSettings: () -> U
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            item(key = "workout_session") {
+                OutlinedCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                    colors =
+                        CardDefaults.outlinedCardColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                            contentColor = MaterialTheme.colorScheme.onBackground,
+                        ),
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        activeWorkout?.let { workout ->
+                            val exerciseCount =
+                                remember(workout.workoutSets) {
+                                    workout.workoutSets.distinctBy { it.exerciseName }.size
+                                }
+                            val exerciseLabel = if (exerciseCount == 1) "exercise" else "exercises"
+                            val totalSets = workout.workoutSets.size
+                            val completedSets =
+                                remember(workout.workoutSets) {
+                                    workout.workoutSets.count { it.isCompleted }
+                                }
+                            val safeCurrentTime =
+                                currentTime.coerceAtLeast(workout.session.startTimestamp)
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = "ACTIVE WORKOUT",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+
+                                Text(
+                                    text =
+                                        TimeUtils.formatTime(
+                                            workout.session.startTimestamp,
+                                            safeCurrentTime,
+                                        ),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(
+                                    text = workout.session.name.ifBlank { "New Workout" },
+                                    style = MaterialTheme.typography.titleLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onBackground,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+
+                                Text(
+                                    text =
+                                        "$exerciseCount $exerciseLabel • $completedSets/$totalSets sets completed",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+
+                            Button(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(10.dp),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                                onClick = onOpenWorkout,
+                            ) {
+                                Text(text = "Resume Workout", fontWeight = FontWeight.SemiBold)
+                            }
+                        }
+                            ?: run {
+                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text(
+                                        text = "Ready to Train?",
+                                        style = MaterialTheme.typography.titleLarge,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onBackground,
+                                    )
+
+                                    Text(
+                                        text = "Start an empty session and log your sets.",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+
+                                Button(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(10.dp),
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                                    onClick = {
+                                        mainScreenViewModel.startNewWorkout("New Workout")
+                                        onOpenWorkout()
+                                    },
+                                ) {
+                                    Text(
+                                        text = "Start Empty Workout",
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                }
+                            }
+                    }
+                }
+            }
+
             item(key = "recent_workouts_header") {
                 Text(
                     text = "Recent Workouts",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onBackground,
-                    modifier = Modifier.padding(bottom = 4.dp),
+                    modifier = Modifier.padding(top = 8.dp, bottom = 4.dp),
                 )
             }
 
@@ -113,6 +257,8 @@ fun MainScreen(mainScreenViewModel: MainScreenViewModel, onOpenSettings: () -> U
                             sessionWithSets.workoutSets.distinctBy { it.exerciseName }.size
                         }
                     val setCount = sessionWithSets.workoutSets.size
+                    val exerciseLabel = if (exerciseCount == 1) "exercise" else "exercises"
+                    val setLabel = if (setCount == 1) "set" else "sets"
                     val workoutDate =
                         remember(sessionWithSets.session.startTimestamp) {
                             sessionDateFormatter.format(
@@ -140,9 +286,7 @@ fun MainScreen(mainScreenViewModel: MainScreenViewModel, onOpenSettings: () -> U
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Text(
-                                    text =
-                                        sessionWithSets.session.name.takeIf { it.isNotBlank() }
-                                            ?: "Workout",
+                                    text = sessionWithSets.session.name.ifBlank { "Workout" },
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold,
                                     maxLines = 1,
@@ -158,7 +302,7 @@ fun MainScreen(mainScreenViewModel: MainScreenViewModel, onOpenSettings: () -> U
                             }
 
                             Text(
-                                text = "$exerciseCount exercises • $setCount sets",
+                                text = "$exerciseCount $exerciseLabel • $setCount $setLabel",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )

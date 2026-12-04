@@ -106,6 +106,9 @@ class MainActivity : ComponentActivity() {
                             onOpenSettings = {
                                 navController.navigate(Routes.SETTINGS) { launchSingleTop = true }
                             },
+                            onOpenWorkout = {
+                                navController.navigate(Routes.WORKOUT) { launchSingleTop = true }
+                            },
                         )
                     }
                     composable(Routes.WORKOUT) {
@@ -114,6 +117,9 @@ class MainActivity : ComponentActivity() {
                             exerciseSearchViewModel = exerciseSearchViewModel,
                             onOpenSettings = {
                                 navController.navigate(Routes.SETTINGS) { launchSingleTop = true }
+                            },
+                            onOpenMain = {
+                                navController.navigate(Routes.MAIN) { launchSingleTop = true }
                             },
                         )
                     }
