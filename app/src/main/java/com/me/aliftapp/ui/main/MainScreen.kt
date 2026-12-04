@@ -44,6 +44,11 @@ fun MainScreen(
     val recentWorkouts by mainScreenViewModel.threeMostRecentWorkouts.collectAsStateWithLifecycle()
     val activeWorkout by mainScreenViewModel.activeWorkout.collectAsStateWithLifecycle()
 
+    val userStreak by mainScreenViewModel.userStreak.collectAsStateWithLifecycle()
+    val userSessions by mainScreenViewModel.userSessions.collectAsStateWithLifecycle()
+    val userSets by mainScreenViewModel.userSets.collectAsStateWithLifecycle()
+    val userUniqueExercises by mainScreenViewModel.userUniqueExercises.collectAsStateWithLifecycle()
+
     var currentTime by remember { mutableLongStateOf(System.currentTimeMillis()) }
 
     LaunchedEffect(activeWorkout?.session?.sessionId) {
@@ -217,6 +222,51 @@ fun MainScreen(
                                     )
                                 }
                             }
+                    }
+                }
+            }
+
+            item(key = "personal_stats_header") {
+                Text(
+                    text = "Personal Stats",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    modifier = Modifier.padding(top = 8.dp, bottom = 4.dp),
+                )
+            }
+
+            item(key = "personal_stats_card") {
+                OutlinedCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                    colors =
+                        CardDefaults.outlinedCardColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        ),
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Text(
+                            text = "Stats",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(end = 8.dp),
+                        )
+
+                        Text(text = "Current Streak: $userStreak")
+
+                        Text(text = "Total Workouts: $userSessions")
+
+                        Text(text = "Total Sets: $userSets")
+
+                        Text(text = "Total Unique Exercises: $userUniqueExercises")
                     }
                 }
             }

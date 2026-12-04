@@ -169,11 +169,42 @@ class DatabaseTest {
     fun currentUserReflectsInsertAndDelete() = runTest {
         val user = User(uuid = "current-user", name = "Alex", currentStreak = 3)
 
-        assertNull(userDao.getCurrentUser())
+        assertNull(userDao.getCurrentUser().first())
         userDao.insertUser(user)
-        assertEquals(user, userDao.getCurrentUser())
+        assertEquals(user, userDao.getCurrentUser().first())
         userDao.deleteUserByUuid(user.uuid)
-        assertNull(userDao.getCurrentUser())
+        assertNull(userDao.getCurrentUser().first())
+    }
+
+    @Test
+    fun currentUserWithSetsReturnsSessionsForTheSelectedUser() = runTest {
+        val currentUserWithSessions = userDao.getCurrentUserWithSets()
+        assertNull(currentUserWithSessions.first())
+
+        val users = listOf(setTestUser, User(uuid = "other-user", name = "Alex", currentStreak = 3))
+        val sessionsByUser =
+            users.associate { user ->
+                userDao.insertUser(user)
+                val session = Session(startTimestamp = 1000L, name = "Push Day", uuid = user.uuid)
+                user to session.copy(sessionId = sessionDao.insertSession(session))
+            }
+
+        val result = checkNotNull(currentUserWithSessions.first())
+        assertEquals(userDao.getCurrentUser().first(), result.user)
+        assertEquals(listOf(sessionsByUser.getValue(result.user)), result.sessions)
+    }
+
+    @Test
+    fun currentUserStreakReturnsStoredValueOrZeroWhenMissing() = runTest {
+        val streak = userDao.getCurrentUserStreak()
+        assertEquals(0, streak.first())
+
+        val user = setTestUser.copy(currentStreak = 14)
+        userDao.insertUser(user)
+        assertEquals(14, streak.first())
+
+        userDao.deleteUserByUuid(user.uuid)
+        assertEquals(0, streak.first())
     }
 
     @Test
@@ -250,6 +281,103 @@ class DatabaseTest {
 
         workoutSetDao.deleteAllSetsForSession(sessionId)
         assertEquals(0, sessionDao.getLastExerciseNumber(sessionId))
+    }
+
+    @Test
+    fun completedTotalsExcludeActiveSessionsAndIncompleteSets() = runTest {
+        val completedSessions = sessionDao.getTotalCompletedSessions()
+        val completedSets = sessionDao.getTotalCompletedSets()
+        val uniqueExercises = sessionDao.getTotalUniqueExercisesPerformed()
+        assertEquals(0, completedSessions.first())
+        assertEquals(0, completedSets.first())
+        assertEquals(0, uniqueExercises.first())
+
+        val (sessionId, otherSessionId) = insertSessionsWithSets()
+        sessionDao.insertSession(
+            Session(
+                startTimestamp = 3000L,
+                endTimestamp = 4000L,
+                name = "Empty",
+                uuid = setTestUser.uuid,
+            )
+        )
+        val sets = sessionDao.getSessionWithSets(sessionId).first().workoutSets
+        sets
+            .filter { it.exerciseName == "Bench Press" }
+            .forEach { workoutSetDao.updateSet(it.copy(isCompleted = true)) }
+        val otherSet = sessionDao.getSessionWithSets(otherSessionId).first().workoutSets.single()
+        workoutSetDao.updateSet(otherSet.copy(isCompleted = true))
+        exerciseDao.insertExercise(Exercise("Deadlift", 5.0))
+        workoutSetDao.insertWorkoutSet(
+            otherSet.copy(
+                setId = 0,
+                exerciseName = "Deadlift",
+                exerciseOrder = 3,
+                isCompleted = true,
+            )
+        )
+        val session = sessionDao.getSessionWithSets(sessionId).first().session
+        sessionDao.updateSession(session.copy(endTimestamp = 1500L))
+
+        assertEquals(2, completedSessions.first())
+        assertEquals(2, completedSets.first())
+        assertEquals(1, uniqueExercises.first())
+
+        val otherSession = sessionDao.getSessionWithSets(otherSessionId).first().session
+        sessionDao.updateSession(otherSession.copy(endTimestamp = 2500L))
+
+        assertEquals(3, completedSessions.first())
+        assertEquals(4, completedSets.first())
+        assertEquals(2, uniqueExercises.first())
+    }
+
+    @Test
+    fun recentSessionsAreLimitedAndOrderedByEndTimeWithTheirSets() = runTest {
+        val recentSessions = workoutSetDao.getThreeMostRecentSessions()
+        assertEquals(emptyList<SessionWithSets>(), recentSessions.first())
+
+        val (sessionId, otherSessionId) = insertSessionsWithSets()
+        val (first, second) =
+            listOf(sessionId, otherSessionId).map { sessionDao.getSessionWithSets(it).first() }
+        val newest = first.copy(session = first.session.copy(endTimestamp = 6000L))
+        val oldest = second.copy(session = second.session.copy(endTimestamp = 3000L))
+        sessionDao.updateSession(newest.session)
+        sessionDao.updateSession(oldest.session)
+
+        val middle = oldest.session.copy(sessionId = 0, endTimestamp = 5000L)
+        val earlier = oldest.session.copy(sessionId = 0, endTimestamp = 4000L)
+        val middleId = sessionDao.insertSession(middle)
+        val earlierId = sessionDao.insertSession(earlier)
+
+        val result = recentSessions.first()
+        assertEquals(
+            listOf(
+                newest.session,
+                middle.copy(sessionId = middleId),
+                earlier.copy(sessionId = earlierId),
+            ),
+            result.map { it.session },
+        )
+        assertEquals(newest.workoutSets.toSet(), result.first().workoutSets.toSet())
+        assertEquals(emptyList<WorkoutSet>(), result[1].workoutSets)
+        assertEquals(emptyList<WorkoutSet>(), result[2].workoutSets)
+    }
+
+    @Test
+    fun allAndSearchedExercisesAreOrderedByName() = runTest {
+        val squat = Exercise("Squat", 5.0)
+        val overhead = Exercise("Overhead Press", 1.0)
+        val bench = Exercise("Bench Press", 2.5)
+        exerciseDao.insertAllExercises(listOf(squat, overhead, bench))
+
+        assertEquals(
+            listOf(bench, overhead, squat),
+            exerciseDao.getAllExercisesWithEquipment().first().map { it.exercise },
+        )
+        assertEquals(
+            listOf(bench, overhead),
+            exerciseDao.getAllSearchedExercisesWithEquipment("press").first().map { it.exercise },
+        )
     }
 
     private suspend fun insertSessionsWithSets(): Pair<Long, Long> {

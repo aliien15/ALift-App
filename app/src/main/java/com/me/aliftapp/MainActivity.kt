@@ -19,6 +19,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.me.aliftapp.data.repository.ExerciseRepository
+import com.me.aliftapp.data.repository.UserRepository
 import com.me.aliftapp.data.repository.WorkoutRepository
 import com.me.aliftapp.ui.main.MainScreen
 import com.me.aliftapp.ui.main.MainScreenViewModel
@@ -66,13 +67,15 @@ class MainActivity : ComponentActivity() {
                         object : ViewModelProvider.Factory {
                             @Suppress("UNCHECKED_CAST")
                             override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                                val repository =
+                                val workoutRepository =
                                     WorkoutRepository(
                                         database.sessionDao(),
                                         database.workoutSetDao(),
                                         database.userDao(),
                                     )
-                                return MainScreenViewModel(repository) as T
+                                val userRepository =
+                                    UserRepository(database.userDao(), database.sessionDao())
+                                return MainScreenViewModel(workoutRepository, userRepository) as T
                             }
                         }
                 )

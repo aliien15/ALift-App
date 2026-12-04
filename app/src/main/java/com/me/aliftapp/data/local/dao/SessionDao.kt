@@ -39,4 +39,29 @@ interface SessionDao {
 
     @Query("DELETE FROM workout_session WHERE sessionId = :sessionId")
     suspend fun discardSession(sessionId: Long)
+
+    @Query("SELECT COUNT(*) FROM workout_session WHERE endTimestamp IS NOT NULL")
+    fun getTotalCompletedSessions(): Flow<Int>
+
+    @Query(
+        """
+    SELECT COUNT(*)
+    FROM workout_set
+    INNER JOIN workout_session ON workout_set.sessionId = workout_session.sessionId
+    WHERE workout_session.endTimestamp IS NOT NULL
+      AND workout_set.isCompleted = 1
+    """
+    )
+    fun getTotalCompletedSets(): Flow<Int>
+
+    @Query(
+        """
+    SELECT COUNT(DISTINCT workout_set.exerciseName)
+    FROM workout_set
+    INNER JOIN workout_session on workout_set.sessionId = workout_session.sessionId
+    WHERE workout_session.endTimestamp IS NOT NULL
+    AND workout_set.isCompleted = 1
+        """
+    )
+    fun getTotalUniqueExercisesPerformed(): Flow<Int>
 }
