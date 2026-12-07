@@ -4,7 +4,6 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.me.aliftapp.data.local.AppDatabase
-import com.me.aliftapp.data.local.Exercise
 import com.me.aliftapp.data.local.Session
 import com.me.aliftapp.data.local.User
 import com.me.aliftapp.data.local.WorkoutSet
@@ -84,7 +83,7 @@ class UserRepositoryTest {
         database.userDao().insertUser(user)
         database
             .exerciseDao()
-            .insertAllExercises(listOf(Exercise("Bench Press", 2.5), Exercise("Squat", 5.0)))
+            .insertAllExercises(listOf(exerciseFixture("Bench Press"), exerciseFixture("Squat")))
         val sessionDao = database.sessionDao()
         val workout = Session(startTimestamp = 1000L, name = "Workout", uuid = user.uuid)
         val completedId = sessionDao.insertSession(workout.copy(endTimestamp = 2000L))

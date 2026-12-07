@@ -2,8 +2,7 @@ package com.me.aliftapp.ui.workout
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import androidx.room.util.query
-import com.me.aliftapp.data.local.ExerciseWithEquipment
+import com.me.aliftapp.data.local.Exercise
 import com.me.aliftapp.data.repository.ExerciseRepository
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -18,13 +17,13 @@ class ExerciseSearchViewModel(private val exerciseRepository: ExerciseRepository
     val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    val exerciseList: StateFlow<List<ExerciseWithEquipment>> =
+    val exerciseList: StateFlow<List<Exercise>> =
         _searchQuery
             .flatMapLatest { query ->
                 if (query.isBlank()) {
-                    exerciseRepository.getAllExercisesWithEquipment()
+                    exerciseRepository.getAllExercises()
                 } else {
-                    exerciseRepository.getSearchedExercisesWithEquipment(query)
+                    exerciseRepository.getSearchedExercises(query)
                 }
             }
             .stateIn(

@@ -22,7 +22,6 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.me.aliftapp.data.local.AppDatabase
-import com.me.aliftapp.data.local.Exercise
 import com.me.aliftapp.data.repository.ExerciseRepository
 import com.me.aliftapp.data.repository.UserRepository
 import com.me.aliftapp.data.repository.WorkoutRepository
@@ -73,7 +72,9 @@ class WorkoutFlowTest {
         runBlocking {
             database
                 .exerciseDao()
-                .insertAllExercises(listOf(Exercise("Bench Press", 2.5), Exercise("Squat", 5.0)))
+                .insertAllExercises(
+                    listOf(exerciseFixture("Bench Press"), exerciseFixture("Squat"))
+                )
         }
     }
 
@@ -104,7 +105,7 @@ class WorkoutFlowTest {
         awaitText("Squat")
         searchField.performTextReplacement("bEnCh")
         compose.waitUntil(5_000) {
-            search.exerciseList.value.map { it.exercise.exerciseName } == listOf("Bench Press")
+            search.exerciseList.value.map { it.exerciseName } == listOf("Bench Press")
         }
         compose.onNodeWithText("Squat").assertDoesNotExist()
         compose.onNodeWithText("Bench Press").performClick()

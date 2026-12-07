@@ -378,13 +378,13 @@ fun WorkoutScreen(
                         contentPadding = PaddingValues(16.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        items(items = exercises, key = { it.exercise.exerciseName }) { item ->
+                        items(items = exercises, key = { it.exerciseName }) { item ->
                             OutlinedCard(
                                 onClick = {
                                     workout?.session?.let { activeSession ->
                                         workoutViewModel.addSetToSession(
                                             activeSession.sessionId,
-                                            item.exercise.exerciseName,
+                                            item.exerciseName,
                                         )
                                         isSearchingExercise = false
                                     }
@@ -404,7 +404,7 @@ fun WorkoutScreen(
                                             .padding(horizontal = 16.dp, vertical = 14.dp)
                                 ) {
                                     Text(
-                                        text = item.exercise.exerciseName,
+                                        text = item.exerciseName,
                                         style = MaterialTheme.typography.titleMedium,
                                         fontWeight = FontWeight.Medium,
                                     )
