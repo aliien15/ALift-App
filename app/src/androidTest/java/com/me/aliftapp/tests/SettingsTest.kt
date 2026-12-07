@@ -1,77 +1,88 @@
 package com.me.aliftapp.tests
 
-import androidx.test.core.app.ApplicationProvider
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.me.aliftapp.data.local.preferences.AppSettings
-import com.me.aliftapp.data.local.preferences.AppSettingsStore
 import com.me.aliftapp.data.local.preferences.WeightUnit
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 
-@Suppress("KotlinConstantConditions")
 @RunWith(AndroidJUnit4::class)
 class SettingsTest {
-    private lateinit var settings: AppSettingsStore
-    private val invertedDarkMode = !AppSettings.DEFAULT_DARK_MODE
-    private val invertedWeightUnit =
-        if (AppSettings.DEFAULT_WEIGHT_UNIT == WeightUnit.KG) WeightUnit.LBS else WeightUnit.KG
-    private val invertedRestTimer = AppSettings.DEFAULT_REST_TIMER_SECONDS + 90
-    private val invertedKeepScreenAwake = !AppSettings.DEFAULT_KEEP_SCREEN_AWAKE
-    private val invertedAutoStartRestTimer = !AppSettings.DEFAULT_AUTO_START_REST_TIMER
-    private val invertedVibrateOnceRestIsOver = !AppSettings.DEFAULT_VIBRATE_ONCE_REST_IS_OVER
-    private val invertedDefaultSettings =
-        AppSettings(
-            invertedDarkMode,
-            invertedWeightUnit,
-            invertedRestTimer,
-            invertedKeepScreenAwake,
-            invertedAutoStartRestTimer,
-            invertedVibrateOnceRestIsOver,
-        )
+    @get:Rule val folder = TemporaryFolder()
+    private lateinit var fixture: SettingsFixture
 
     @Before
     fun setup() {
-        settings = AppSettingsStore(ApplicationProvider.getApplicationContext())
-        runBlocking { settings.setAllSettingsToDefault() }
+        fixture = SettingsFixture(folder.root)
+    }
+
+    @After
+    fun teardown() {
+        fixture.close()
     }
 
     @Test
-    fun allDefaultValuesMatch() = runTest {
-        val settingsFlow = settings.settingsFlow.first()
-
-        assertEquals(AppSettings(), settingsFlow)
+    fun emptyStoreUsesDocumentedDefaults() = runTest {
+        assertEquals(
+            AppSettings(
+                isDarkMode = false,
+                weightUnit = WeightUnit.KG,
+                restTimerSeconds = 90,
+                keepScreenAwake = false,
+                autoStartRestTimer = true,
+                vibrateOnceRestIsOver = true,
+                weekStartOnMonday = false,
+            ),
+            fixture.store.settingsFlow.first(),
+        )
     }
 
     @Test
-    fun modifySettingsStatesPersists() = runTest {
-        settings.setDarkMode(invertedDarkMode)
-        settings.setWeightUnit(invertedWeightUnit)
-        settings.setRestTimer(invertedRestTimer)
-        settings.setKeepScreenAwake(invertedKeepScreenAwake)
-        settings.setAutoStartRestTimer(invertedAutoStartRestTimer)
-        settings.setVibrateOnceRestIsOver(invertedVibrateOnceRestIsOver)
-        val settingsFlow = settings.settingsFlow.first()
+    fun settingsSurviveReopeningAndCanBeResetTogether() = runTest {
+        val settings = fixture.store
+        settings.setDarkMode(true)
+        settings.setWeightUnit(WeightUnit.LBS)
+        settings.setRestTimer(180)
+        settings.setKeepScreenAwake(true)
+        settings.setAutoStartRestTimer(false)
+        settings.setVibrateOnceRestIsOver(false)
+        settings.setWeekStartDay(true)
 
-        assertEquals(invertedDefaultSettings, settingsFlow)
+        fixture.close()
+        fixture = SettingsFixture(folder.root)
+        val reopened = fixture.store
+
+        assertEquals(
+            AppSettings(
+                isDarkMode = true,
+                weightUnit = WeightUnit.LBS,
+                restTimerSeconds = 180,
+                keepScreenAwake = true,
+                autoStartRestTimer = false,
+                vibrateOnceRestIsOver = false,
+                weekStartOnMonday = true,
+            ),
+            reopened.settingsFlow.first(),
+        )
+
+        reopened.setAllSettingsToDefault()
+        assertEquals(AppSettings(), reopened.settingsFlow.first())
     }
 
     @Test
-    fun resettingValuesActuallyWorks() = runTest {
-        settings.setDarkMode(invertedDarkMode)
-        settings.setWeightUnit(invertedWeightUnit)
-        settings.setRestTimer(invertedRestTimer)
-        settings.setKeepScreenAwake(invertedKeepScreenAwake)
-        settings.setAutoStartRestTimer(invertedAutoStartRestTimer)
-        settings.setVibrateOnceRestIsOver(invertedVibrateOnceRestIsOver)
+    fun unknownStoredWeightUnitFallsBackWithoutLosingOtherSettings() = runTest {
+        fixture.preferences.edit { it[stringPreferencesKey("weight_unit")] = "STONE" }
+        fixture.store.setRestTimer(45)
 
-        settings.setAllSettingsToDefault()
-        val settingsFlow = settings.settingsFlow.first()
-
-        assertEquals(AppSettings(), settingsFlow)
+        assertEquals(AppSettings(restTimerSeconds = 45), fixture.store.settingsFlow.first())
     }
 }

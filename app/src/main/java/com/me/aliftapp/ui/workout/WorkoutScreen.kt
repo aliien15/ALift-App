@@ -293,10 +293,8 @@ fun WorkoutScreen(
                             val s = (restTimeRemaining % 60).toString().padStart(2, '0')
                             "Rest $m:$s"
                         } else {
-                            TimeUtils.formatTime(
-                                workout?.session?.startTimestamp ?: currentTime,
-                                currentTime,
-                            )
+                            val startTime = workout?.session?.startTimestamp ?: currentTime
+                            TimeUtils.formatTime(startTime, currentTime.coerceAtLeast(startTime))
                         }
 
                     Text(

@@ -52,6 +52,27 @@ class UserRepositoryTest {
     }
 
     @Test
+    fun workoutIntervalUsesCompletedSessionStartAndAnExclusiveUpperBound() = runTest {
+        database.userDao().insertUser(user)
+        val sessionDao = database.sessionDao()
+        val completed =
+            Session(
+                name = "Workout",
+                uuid = user.uuid,
+                startTimestamp = 1000L,
+                endTimestamp = 3000L,
+            )
+        sessionDao.insertSession(completed.copy(startTimestamp = 999L))
+        val atStart = sessionDao.insertSession(completed)
+        val justBeforeEnd = sessionDao.insertSession(completed.copy(startTimestamp = 1999L))
+        sessionDao.insertSession(completed.copy(startTimestamp = 2000L))
+        sessionDao.insertSession(completed.copy(startTimestamp = 1500L, endTimestamp = null))
+
+        val sessions = repository.getSessionsInTimeInterval(1000L, 2000L).first()
+        assertEquals(setOf(atStart, justBeforeEnd), sessions.map { it.sessionId }.toSet())
+    }
+
+    @Test
     fun workoutTotalsCountCompletedSessionsSetsAndDistinctExercises() = runTest {
         val sessions = repository.getTotalUserSessions()
         val sets = repository.getTotalUserSets()

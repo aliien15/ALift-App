@@ -1,6 +1,8 @@
 package com.me.aliftapp.data.local.preferences
 
 import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
@@ -11,7 +13,9 @@ import kotlinx.coroutines.flow.map
 
 private val Context.dataStore by preferencesDataStore(name = "settings")
 
-class AppSettingsStore(private val context: Context) {
+class AppSettingsStore internal constructor(private val dataStore: DataStore<Preferences>) {
+    constructor(context: Context) : this(context.dataStore)
+
     private object PreferencesKeys {
         val IS_DARK_MODE = booleanPreferencesKey("is_dark_mode")
         val WEIGHT_UNIT = stringPreferencesKey("weight_unit")
@@ -23,7 +27,7 @@ class AppSettingsStore(private val context: Context) {
     }
 
     val settingsFlow: Flow<AppSettings> =
-        context.dataStore.data.map { preferences ->
+        dataStore.data.map { preferences ->
             val isDarkMode =
                 preferences[PreferencesKeys.IS_DARK_MODE] ?: AppSettings.DEFAULT_DARK_MODE
             val weightUnitString =
@@ -61,47 +65,39 @@ class AppSettingsStore(private val context: Context) {
         }
 
     suspend fun setAllSettingsToDefault() {
-        context.dataStore.edit { preferences -> preferences.clear() }
+        dataStore.edit { preferences -> preferences.clear() }
     }
 
     suspend fun setDarkMode(darkMode: Boolean) {
-        context.dataStore.edit { preferences ->
-            preferences[PreferencesKeys.IS_DARK_MODE] = darkMode
-        }
+        dataStore.edit { preferences -> preferences[PreferencesKeys.IS_DARK_MODE] = darkMode }
     }
 
     suspend fun setWeightUnit(weightUnit: WeightUnit) {
-        context.dataStore.edit { preferences ->
-            preferences[PreferencesKeys.WEIGHT_UNIT] = weightUnit.name
-        }
+        dataStore.edit { preferences -> preferences[PreferencesKeys.WEIGHT_UNIT] = weightUnit.name }
     }
 
     suspend fun setRestTimer(restTimer: Int) {
-        context.dataStore.edit { preferences ->
-            preferences[PreferencesKeys.REST_TIMER] = restTimer
-        }
+        dataStore.edit { preferences -> preferences[PreferencesKeys.REST_TIMER] = restTimer }
     }
 
     suspend fun setKeepScreenAwake(keepAwake: Boolean) {
-        context.dataStore.edit { preferences ->
-            preferences[PreferencesKeys.KEEP_SCREEN_AWAKE] = keepAwake
-        }
+        dataStore.edit { preferences -> preferences[PreferencesKeys.KEEP_SCREEN_AWAKE] = keepAwake }
     }
 
     suspend fun setAutoStartRestTimer(autoStart: Boolean) {
-        context.dataStore.edit { preferences ->
+        dataStore.edit { preferences ->
             preferences[PreferencesKeys.AUTO_START_REST_TIMER] = autoStart
         }
     }
 
     suspend fun setVibrateOnceRestIsOver(vibrate: Boolean) {
-        context.dataStore.edit { preferences ->
+        dataStore.edit { preferences ->
             preferences[PreferencesKeys.VIBRATE_ONCE_REST_TIME_IS_OVER] = vibrate
         }
     }
 
     suspend fun setWeekStartDay(weekStartOnMonday: Boolean) {
-        context.dataStore.edit { preferences ->
+        dataStore.edit { preferences ->
             preferences[PreferencesKeys.WEEK_START_ON_MONDAY] = weekStartOnMonday
         }
     }
