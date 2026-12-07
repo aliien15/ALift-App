@@ -64,4 +64,15 @@ interface SessionDao {
         """
     )
     fun getTotalUniqueExercisesPerformed(): Flow<Int>
+
+    @Query(
+        """
+    SELECT *
+    FROM workout_session
+    WHERE endTimestamp IS NOT NULL
+    AND startTimestamp >= :startTimeStamp
+    AND startTimestamp < :endTimeStamp
+        """
+    )
+    fun getAllWorkoutsInTimeInterval(startTimeStamp: Long, endTimeStamp: Long): Flow<List<Session>>
 }

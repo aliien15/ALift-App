@@ -46,6 +46,10 @@ class SettingsViewModel(private val settings: AppSettingsStore) : ViewModel() {
         viewModelScope.launch { settings.setVibrateOnceRestIsOver(vibrate) }
     }
 
+    fun setWeekStartOnMonday(weekStartOnMonday: Boolean) {
+        viewModelScope.launch { settings.setWeekStartDay(weekStartOnMonday) }
+    }
+
     fun resetToDefaults() {
         viewModelScope.launch { settings.setAllSettingsToDefault() }
     }

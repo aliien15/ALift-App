@@ -3,16 +3,23 @@ package com.me.aliftapp.ui.main
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.me.aliftapp.data.local.SessionWithSets
+import com.me.aliftapp.data.local.preferences.AppSettings
+import com.me.aliftapp.data.local.preferences.AppSettingsStore
 import com.me.aliftapp.data.repository.UserRepository
 import com.me.aliftapp.data.repository.WorkoutRepository
+import java.time.Instant
+import java.time.YearMonth
+import java.time.ZoneId
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 class MainScreenViewModel(
     private val workoutRepository: WorkoutRepository,
     private val userRepository: UserRepository,
+    private val settings: AppSettingsStore,
 ) : ViewModel() {
     val threeMostRecentWorkouts: StateFlow<List<SessionWithSets>> =
         workoutRepository
@@ -67,6 +74,37 @@ class MainScreenViewModel(
                 started = SharingStarted.WhileSubscribed(5000),
                 initialValue = 0,
             )
+
+    val settingsState: StateFlow<AppSettings> =
+        settings.settingsFlow.stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = AppSettings(),
+        )
+
+    val thisMonthWorkoutDays: StateFlow<Set<Int>> = run {
+        val zone = ZoneId.systemDefault()
+        val currentMonth = YearMonth.now(zone)
+
+        val startTimeStamp = currentMonth.atDay(1).atStartOfDay(zone).toInstant().toEpochMilli()
+        val endTimeStamp =
+            currentMonth.plusMonths(1).atDay(1).atStartOfDay(zone).toInstant().toEpochMilli()
+
+        userRepository
+            .getSessionsInTimeInterval(startTimeStamp, endTimeStamp)
+            .map { sessions ->
+                sessions
+                    .map { session ->
+                        Instant.ofEpochMilli(session.startTimestamp).atZone(zone).dayOfMonth
+                    }
+                    .toSet()
+            }
+            .stateIn(
+                scope = viewModelScope,
+                started = SharingStarted.WhileSubscribed(5000),
+                initialValue = emptySet(),
+            )
+    }
 
     fun startNewWorkout(name: String) =
         viewModelScope.launch { workoutRepository.startNewSession(name) }

@@ -9,19 +9,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedCard
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -30,8 +19,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.me.aliftapp.util.TimeUtils
 import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
+import java.time.YearMonth
+import java.util.*
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.delay
 
@@ -43,11 +32,15 @@ fun MainScreen(
 ) {
     val recentWorkouts by mainScreenViewModel.threeMostRecentWorkouts.collectAsStateWithLifecycle()
     val activeWorkout by mainScreenViewModel.activeWorkout.collectAsStateWithLifecycle()
+    val thisMonthWorkoutDays by
+        mainScreenViewModel.thisMonthWorkoutDays.collectAsStateWithLifecycle()
 
     val userStreak by mainScreenViewModel.userStreak.collectAsStateWithLifecycle()
     val userSessions by mainScreenViewModel.userSessions.collectAsStateWithLifecycle()
     val userSets by mainScreenViewModel.userSets.collectAsStateWithLifecycle()
     val userUniqueExercises by mainScreenViewModel.userUniqueExercises.collectAsStateWithLifecycle()
+
+    val settings by mainScreenViewModel.settingsState.collectAsStateWithLifecycle()
 
     var currentTime by remember { mutableLongStateOf(System.currentTimeMillis()) }
 
@@ -267,6 +260,28 @@ fun MainScreen(
                         Text(text = "Total Sets: $userSets")
 
                         Text(text = "Total Unique Exercises: $userUniqueExercises")
+
+                        Text(
+                            text = "Workout Calendar",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(top = 8.dp),
+                        )
+
+                        OutlinedCard(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                            colors =
+                                CardDefaults.outlinedCardColors(
+                                    containerColor = MaterialTheme.colorScheme.background,
+                                    contentColor = MaterialTheme.colorScheme.onBackground,
+                                ),
+                        ) {
+                            WorkoutCalendar(thisMonthWorkoutDays, settings.weekStartOnMonday)
+                        }
                     }
                 }
             }
@@ -362,4 +377,29 @@ fun MainScreen(
             }
         }
     }
+}
+
+@Composable
+fun WorkoutCalendar(
+    workoutDays: Set<Int>,
+    weekStartOnMonday: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val currentMonth = remember { YearMonth.now() }
+
+    val weeks: List<List<Int?>> =
+        remember(currentMonth, weekStartOnMonday) {
+            val firstDayValue = currentMonth.atDay(1).dayOfWeek.value
+            val leadingBlanks = if (weekStartOnMonday) firstDayValue - 1 else firstDayValue % 7
+
+            val cells: List<Int?> =
+                List(leadingBlanks) { null } + (1..currentMonth.lengthOfMonth()).toList()
+
+            val remainder = cells.size % 7
+            val trailingBlanks = if (remainder == 0) 0 else 7 - remainder
+
+            (cells + List(trailingBlanks) { null }).chunked(7)
+        }
+
+    // Calendar UI goes below
 }
