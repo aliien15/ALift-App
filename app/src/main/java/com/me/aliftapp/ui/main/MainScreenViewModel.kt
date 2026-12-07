@@ -90,7 +90,7 @@ class MainScreenViewModel(
         val endTimeStamp =
             currentMonth.plusMonths(1).atDay(1).atStartOfDay(zone).toInstant().toEpochMilli()
 
-        userRepository
+        return@run userRepository
             .getSessionsInTimeInterval(startTimeStamp, endTimeStamp)
             .map { sessions ->
                 sessions

@@ -75,7 +75,12 @@ class MainActivity : ComponentActivity() {
                                     )
                                 val userRepository =
                                     UserRepository(database.userDao(), database.sessionDao())
-                                return MainScreenViewModel(workoutRepository, userRepository) as T
+                                return MainScreenViewModel(
+                                    workoutRepository,
+                                    userRepository,
+                                    settingsStore,
+                                )
+                                    as T
                             }
                         }
                 )

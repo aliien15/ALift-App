@@ -2,6 +2,7 @@ package com.me.aliftapp.ui.main
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -13,13 +14,16 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.me.aliftapp.util.TimeUtils
 import java.text.SimpleDateFormat
+import java.time.LocalDate
 import java.time.YearMonth
+import java.time.format.DateTimeFormatter
 import java.util.*
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.delay
@@ -385,7 +389,9 @@ fun WorkoutCalendar(
     weekStartOnMonday: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    val currentMonth = remember { YearMonth.now() }
+    val today = remember { LocalDate.now() }
+    val currentMonth = remember(today) { YearMonth.from(today) }
+    val tileShape = remember { RoundedCornerShape(8.dp) }
 
     val weeks: List<List<Int?>> =
         remember(currentMonth, weekStartOnMonday) {
@@ -398,8 +404,98 @@ fun WorkoutCalendar(
             val remainder = cells.size % 7
             val trailingBlanks = if (remainder == 0) 0 else 7 - remainder
 
-            (cells + List(trailingBlanks) { null }).chunked(7)
+            return@remember (cells + List(trailingBlanks) { null }).chunked(7)
         }
 
-    // Calendar UI goes below
+    val monthTitle =
+        remember(currentMonth) {
+            return@remember currentMonth.format(
+                DateTimeFormatter.ofPattern("MMMM yyyy", Locale.getDefault())
+            )
+        }
+
+    val daysOfWeek =
+        remember(weekStartOnMonday) {
+            return@remember if (weekStartOnMonday) {
+                listOf("M", "T", "W", "T", "F", "S", "S")
+            } else {
+                listOf("S", "M", "T", "W", "T", "F", "S")
+            }
+        }
+
+    Column(
+        modifier = modifier.fillMaxWidth().padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text(
+            text = monthTitle,
+            style = MaterialTheme.typography.titleSmall,
+            modifier = Modifier.padding(start = 4.dp, bottom = 4.dp),
+        )
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            for (day in daysOfWeek) {
+                Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                    Text(text = day, style = MaterialTheme.typography.labelSmall)
+                }
+            }
+        }
+
+        for (week in weeks) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                for (day in week) {
+                    if (day != null) {
+                        val hasWorkout = day in workoutDays
+                        val isToday = day == today.dayOfMonth
+                        val backgroundColor =
+                            if (hasWorkout) {
+                                MaterialTheme.colorScheme.tertiary
+                            } else {
+                                MaterialTheme.colorScheme.surfaceVariant
+                            }
+                        val contentColor =
+                            if (hasWorkout) {
+                                MaterialTheme.colorScheme.onTertiary
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            }
+
+                        Box(
+                            modifier =
+                                Modifier.weight(1f)
+                                    .aspectRatio(1f)
+                                    .clip(tileShape)
+                                    .background(backgroundColor)
+                                    .then(
+                                        if (isToday) {
+                                            Modifier.border(
+                                                width = 1.5.dp,
+                                                color = MaterialTheme.colorScheme.onBackground,
+                                                shape = tileShape,
+                                            )
+                                        } else {
+                                            Modifier
+                                        }
+                                    ),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = day.toString(),
+                                color = contentColor,
+                                style = MaterialTheme.typography.labelMedium,
+                            )
+                        }
+                    } else {
+                        Box(modifier = Modifier.weight(1f).aspectRatio(1f))
+                    }
+                }
+            }
+        }
+    }
 }
