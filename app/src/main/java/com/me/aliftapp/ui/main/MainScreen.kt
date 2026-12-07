@@ -1,0 +1,501 @@
+package com.me.aliftapp.ui.main
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.me.aliftapp.util.TimeUtils
+import java.text.SimpleDateFormat
+import java.time.LocalDate
+import java.time.YearMonth
+import java.time.format.DateTimeFormatter
+import java.util.*
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.delay
+
+@Composable
+fun MainScreen(
+    mainScreenViewModel: MainScreenViewModel,
+    onOpenSettings: () -> Unit,
+    onOpenWorkout: () -> Unit,
+) {
+    val recentWorkouts by mainScreenViewModel.threeMostRecentWorkouts.collectAsStateWithLifecycle()
+    val activeWorkout by mainScreenViewModel.activeWorkout.collectAsStateWithLifecycle()
+    val thisMonthWorkoutDays by
+        mainScreenViewModel.thisMonthWorkoutDays.collectAsStateWithLifecycle()
+
+    val userStreak by mainScreenViewModel.userStreak.collectAsStateWithLifecycle()
+    val userSessions by mainScreenViewModel.userSessions.collectAsStateWithLifecycle()
+    val userSets by mainScreenViewModel.userSets.collectAsStateWithLifecycle()
+    val userUniqueExercises by mainScreenViewModel.userUniqueExercises.collectAsStateWithLifecycle()
+
+    val settings by mainScreenViewModel.settingsState.collectAsStateWithLifecycle()
+
+    var currentTime by remember { mutableLongStateOf(System.currentTimeMillis()) }
+
+    LaunchedEffect(activeWorkout?.session?.sessionId) {
+        activeWorkout?.let {
+            do {
+                currentTime = System.currentTimeMillis()
+                delay(1.seconds)
+            } while (true)
+        }
+    }
+
+    val formattedDate = remember {
+        SimpleDateFormat("EEEE, MMM d", Locale.getDefault()).format(Date())
+    }
+    val sessionDateFormatter = remember { SimpleDateFormat("MMM d", Locale.getDefault()) }
+
+    Column(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        Row(
+            modifier = Modifier.fillMaxWidth().statusBarsPadding().padding(16.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column {
+                Text(
+                    text = "| ALift",
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    fontWeight = FontWeight.Bold,
+                )
+
+                Text(
+                    text = formattedDate,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+
+            Button(
+                modifier = Modifier.size(48.dp),
+                shape = CircleShape,
+                contentPadding = PaddingValues(0.dp),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                onClick = onOpenSettings,
+                colors =
+                    ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    ),
+            ) {
+                Icon(imageVector = Icons.Default.Settings, contentDescription = "Settings")
+            }
+        }
+
+        LazyColumn(
+            modifier = Modifier.fillMaxWidth().weight(1f),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            item(key = "workout_session") {
+                OutlinedCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                    colors =
+                        CardDefaults.outlinedCardColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                            contentColor = MaterialTheme.colorScheme.onBackground,
+                        ),
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        activeWorkout?.let { workout ->
+                            val exerciseCount =
+                                remember(workout.workoutSets) {
+                                    workout.workoutSets.distinctBy { it.exerciseName }.size
+                                }
+                            val exerciseLabel = if (exerciseCount == 1) "exercise" else "exercises"
+                            val totalSets = workout.workoutSets.size
+                            val completedSets =
+                                remember(workout.workoutSets) {
+                                    workout.workoutSets.count { it.isCompleted }
+                                }
+                            val safeCurrentTime =
+                                currentTime.coerceAtLeast(workout.session.startTimestamp)
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = "ACTIVE WORKOUT",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+
+                                Text(
+                                    text =
+                                        TimeUtils.formatTime(
+                                            workout.session.startTimestamp,
+                                            safeCurrentTime,
+                                        ),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(
+                                    text = workout.session.name.ifBlank { "New Workout" },
+                                    style = MaterialTheme.typography.titleLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onBackground,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+
+                                Text(
+                                    text =
+                                        "$exerciseCount $exerciseLabel • $completedSets/$totalSets sets completed",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+
+                            Button(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(10.dp),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                                onClick = onOpenWorkout,
+                            ) {
+                                Text(text = "Resume Workout", fontWeight = FontWeight.SemiBold)
+                            }
+                        }
+                            ?: run {
+                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text(
+                                        text = "Ready to Train?",
+                                        style = MaterialTheme.typography.titleLarge,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onBackground,
+                                    )
+
+                                    Text(
+                                        text = "Start an empty session and log your sets.",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+
+                                Button(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(10.dp),
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                                    onClick = {
+                                        mainScreenViewModel.startNewWorkout("New Workout")
+                                        onOpenWorkout()
+                                    },
+                                ) {
+                                    Text(
+                                        text = "Start Empty Workout",
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                }
+                            }
+                    }
+                }
+            }
+
+            item(key = "personal_stats_header") {
+                Text(
+                    text = "Personal Stats",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    modifier = Modifier.padding(top = 8.dp, bottom = 4.dp),
+                )
+            }
+
+            item(key = "personal_stats_card") {
+                OutlinedCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                    colors =
+                        CardDefaults.outlinedCardColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        ),
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Text(
+                            text = "Stats",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(end = 8.dp),
+                        )
+
+                        Text(text = "Current Streak: $userStreak")
+
+                        Text(text = "Total Workouts: $userSessions")
+
+                        Text(text = "Total Sets: $userSets")
+
+                        Text(text = "Total Unique Exercises: $userUniqueExercises")
+
+                        Text(
+                            text = "Workout Calendar",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(top = 8.dp),
+                        )
+
+                        OutlinedCard(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                            colors =
+                                CardDefaults.outlinedCardColors(
+                                    containerColor = MaterialTheme.colorScheme.background,
+                                    contentColor = MaterialTheme.colorScheme.onBackground,
+                                ),
+                        ) {
+                            WorkoutCalendar(thisMonthWorkoutDays, settings.weekStartOnMonday)
+                        }
+                    }
+                }
+            }
+
+            item(key = "recent_workouts_header") {
+                Text(
+                    text = "Recent Workouts",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    modifier = Modifier.padding(top = 8.dp, bottom = 4.dp),
+                )
+            }
+
+            if (recentWorkouts.isEmpty()) {
+                item(key = "empty_recent_workouts") {
+                    OutlinedCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                        colors =
+                            CardDefaults.outlinedCardColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            ),
+                    ) {
+                        Text(
+                            text = "No completed workouts yet.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.padding(16.dp),
+                        )
+                    }
+                }
+            } else {
+                items(items = recentWorkouts, key = { it.session.sessionId }) { sessionWithSets ->
+                    val exerciseCount =
+                        remember(sessionWithSets.workoutSets) {
+                            sessionWithSets.workoutSets.distinctBy { it.exerciseName }.size
+                        }
+                    val setCount = sessionWithSets.workoutSets.size
+                    val exerciseLabel = if (exerciseCount == 1) "exercise" else "exercises"
+                    val setLabel = if (setCount == 1) "set" else "sets"
+                    val workoutDate =
+                        remember(sessionWithSets.session.startTimestamp) {
+                            sessionDateFormatter.format(
+                                Date(sessionWithSets.session.startTimestamp)
+                            )
+                        }
+
+                    OutlinedCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                        colors =
+                            CardDefaults.outlinedCardColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                contentColor = MaterialTheme.colorScheme.onBackground,
+                            ),
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = sessionWithSets.session.name.ifBlank { "Workout" },
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f).padding(end = 8.dp),
+                                )
+
+                                Text(
+                                    text = workoutDate,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+
+                            Text(
+                                text = "$exerciseCount $exerciseLabel • $setCount $setLabel",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun WorkoutCalendar(
+    workoutDays: Set<Int>,
+    weekStartOnMonday: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val today = remember { LocalDate.now() }
+    val currentMonth = remember(today) { YearMonth.from(today) }
+    val tileShape = remember { RoundedCornerShape(8.dp) }
+
+    val weeks: List<List<Int?>> =
+        remember(currentMonth, weekStartOnMonday) {
+            val firstDayValue = currentMonth.atDay(1).dayOfWeek.value
+            val leadingBlanks = if (weekStartOnMonday) firstDayValue - 1 else firstDayValue % 7
+
+            val cells: List<Int?> =
+                List(leadingBlanks) { null } + (1..currentMonth.lengthOfMonth()).toList()
+
+            val remainder = cells.size % 7
+            val trailingBlanks = if (remainder == 0) 0 else 7 - remainder
+
+            return@remember (cells + List(trailingBlanks) { null }).chunked(7)
+        }
+
+    val monthTitle =
+        remember(currentMonth) {
+            return@remember currentMonth.format(
+                DateTimeFormatter.ofPattern("MMMM yyyy", Locale.getDefault())
+            )
+        }
+
+    val daysOfWeek =
+        remember(weekStartOnMonday) {
+            return@remember if (weekStartOnMonday) {
+                listOf("M", "T", "W", "T", "F", "S", "S")
+            } else {
+                listOf("S", "M", "T", "W", "T", "F", "S")
+            }
+        }
+
+    Column(
+        modifier = modifier.fillMaxWidth().padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text(
+            text = monthTitle,
+            style = MaterialTheme.typography.titleSmall,
+            modifier = Modifier.padding(start = 4.dp, bottom = 4.dp),
+        )
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            for (day in daysOfWeek) {
+                Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                    Text(text = day, style = MaterialTheme.typography.labelSmall)
+                }
+            }
+        }
+
+        for (week in weeks) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                for (day in week) {
+                    if (day != null) {
+                        val hasWorkout = day in workoutDays
+                        val isToday = day == today.dayOfMonth
+                        val backgroundColor =
+                            if (hasWorkout) {
+                                MaterialTheme.colorScheme.tertiary
+                            } else {
+                                MaterialTheme.colorScheme.surfaceVariant
+                            }
+                        val contentColor =
+                            if (hasWorkout) {
+                                MaterialTheme.colorScheme.onTertiary
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            }
+
+                        Box(
+                            modifier =
+                                Modifier.weight(1f)
+                                    .aspectRatio(1f)
+                                    .clip(tileShape)
+                                    .background(backgroundColor)
+                                    .then(
+                                        if (isToday) {
+                                            Modifier.border(
+                                                width = 1.5.dp,
+                                                color = MaterialTheme.colorScheme.onBackground,
+                                                shape = tileShape,
+                                            )
+                                        } else {
+                                            Modifier
+                                        }
+                                    ),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = day.toString(),
+                                color = contentColor,
+                                style = MaterialTheme.typography.labelMedium,
+                            )
+                        }
+                    } else {
+                        Box(modifier = Modifier.weight(1f).aspectRatio(1f))
+                    }
+                }
+            }
+        }
+    }
+}

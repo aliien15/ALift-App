@@ -109,6 +109,12 @@ fun SettingsScreen(viewModel: SettingsViewModel, onNavigateBack: () -> Unit) {
                 onCheckedChange = viewModel::setVibrateOnceRestIsOver,
             )
 
+            SwitchSettingRow(
+                label = "Week Start On Monday",
+                isChecked = settings.weekStartOnMonday,
+                onCheckedChange = viewModel::setWeekStartOnMonday,
+            )
+
             Button(
                 onClick = { viewModel.resetToDefaults() },
                 modifier = Modifier.fillMaxWidth(),

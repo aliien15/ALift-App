@@ -19,6 +19,7 @@ class AppSettingsStore(private val context: Context) {
         val KEEP_SCREEN_AWAKE = booleanPreferencesKey("keep_screen_awake")
         val AUTO_START_REST_TIMER = booleanPreferencesKey("auto_start_rest_timer")
         val VIBRATE_ONCE_REST_TIME_IS_OVER = booleanPreferencesKey("vibrate_once_rest_time_is_over")
+        val WEEK_START_ON_MONDAY = booleanPreferencesKey("week_start_on_monday")
     }
 
     val settingsFlow: Flow<AppSettings> =
@@ -44,6 +45,9 @@ class AppSettingsStore(private val context: Context) {
             val vibrateOnceRestTimeIsOver =
                 preferences[PreferencesKeys.VIBRATE_ONCE_REST_TIME_IS_OVER]
                     ?: AppSettings.DEFAULT_VIBRATE_ONCE_REST_IS_OVER
+            val weekStartOnMonday =
+                preferences[PreferencesKeys.WEEK_START_ON_MONDAY]
+                    ?: AppSettings.DEFAULT_WEEK_START_ON_MONDAY
 
             AppSettings(
                 isDarkMode,
@@ -52,6 +56,7 @@ class AppSettingsStore(private val context: Context) {
                 keepScreenAwake,
                 autoStartRestTimer,
                 vibrateOnceRestTimeIsOver,
+                weekStartOnMonday,
             )
         }
 
@@ -92,6 +97,12 @@ class AppSettingsStore(private val context: Context) {
     suspend fun setVibrateOnceRestIsOver(vibrate: Boolean) {
         context.dataStore.edit { preferences ->
             preferences[PreferencesKeys.VIBRATE_ONCE_REST_TIME_IS_OVER] = vibrate
+        }
+    }
+
+    suspend fun setWeekStartDay(weekStartOnMonday: Boolean) {
+        context.dataStore.edit { preferences ->
+            preferences[PreferencesKeys.WEEK_START_ON_MONDAY] = weekStartOnMonday
         }
     }
 }

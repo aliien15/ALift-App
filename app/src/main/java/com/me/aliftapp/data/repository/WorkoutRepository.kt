@@ -9,6 +9,7 @@ import com.me.aliftapp.data.local.dao.UserDao
 import com.me.aliftapp.data.local.dao.WorkoutSetDao
 import kotlin.uuid.Uuid
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.firstOrNull
 
 class WorkoutRepository(
     private val sessionDao: SessionDao,
@@ -21,21 +22,17 @@ class WorkoutRepository(
 
     suspend fun startNewSession(name: String): Long {
         // For testing purposes
-        if (userDao.getCurrentUser() == null) {
-            userDao.insertUser(
-                User(uuid = Uuid.random().toString(), name = "Robertino", currentStreak = 0)
-            )
-        }
+        // TODO: Remove the user creation from here and put it somewhere else
+        val currentUser =
+            userDao.getCurrentUser().firstOrNull()
+                ?: User(uuid = Uuid.random().toString(), name = "Robertino", currentStreak = 0)
+                    .also { userDao.insertUser(it) }
 
         val newSession =
             Session(
                 name = name,
                 startTimestamp = System.currentTimeMillis(),
-                uuid =
-                    userDao.getCurrentUser()?.uuid
-                        ?: throw IllegalStateException(
-                            "Cannot start workout: user not found in the database."
-                        ),
+                uuid = currentUser.uuid,
             )
 
         return sessionDao.insertSession(newSession)
@@ -79,4 +76,7 @@ class WorkoutRepository(
     suspend fun deleteWorkoutSetById(setId: Long) {
         workoutSetDao.deleteWorkoutSetById(setId)
     }
+
+    fun getThreeMostRecentSessions(): Flow<List<SessionWithSets>> =
+        workoutSetDao.getThreeMostRecentSessions()
 }

@@ -19,7 +19,10 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.me.aliftapp.data.repository.ExerciseRepository
+import com.me.aliftapp.data.repository.UserRepository
 import com.me.aliftapp.data.repository.WorkoutRepository
+import com.me.aliftapp.ui.main.MainScreen
+import com.me.aliftapp.ui.main.MainScreenViewModel
 import com.me.aliftapp.ui.settings.SettingsScreen
 import com.me.aliftapp.ui.settings.SettingsViewModel
 import com.me.aliftapp.ui.theme.ALiftAppTheme
@@ -58,6 +61,30 @@ class MainActivity : ComponentActivity() {
                         }
                 )
 
+            val mainScreenViewModel: MainScreenViewModel =
+                viewModel(
+                    factory =
+                        object : ViewModelProvider.Factory {
+                            @Suppress("UNCHECKED_CAST")
+                            override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                                val workoutRepository =
+                                    WorkoutRepository(
+                                        database.sessionDao(),
+                                        database.workoutSetDao(),
+                                        database.userDao(),
+                                    )
+                                val userRepository =
+                                    UserRepository(database.userDao(), database.sessionDao())
+                                return MainScreenViewModel(
+                                    workoutRepository,
+                                    userRepository,
+                                    settingsStore,
+                                )
+                                    as T
+                            }
+                        }
+                )
+
             val exerciseSearchViewModel: ExerciseSearchViewModel =
                 viewModel(
                     factory =
@@ -74,19 +101,33 @@ class MainActivity : ComponentActivity() {
                 val navController = rememberNavController()
                 NavHost(
                     navController = navController,
-                    startDestination = Routes.WORKOUT,
+                    startDestination = Routes.MAIN,
                     enterTransition = { EnterTransition.None },
                     exitTransition = { ExitTransition.None },
                     popEnterTransition = { EnterTransition.None },
                     popExitTransition = { ExitTransition.None },
                     modifier = Modifier.background(MaterialTheme.colorScheme.background),
                 ) {
+                    composable(Routes.MAIN) {
+                        MainScreen(
+                            mainScreenViewModel = mainScreenViewModel,
+                            onOpenSettings = {
+                                navController.navigate(Routes.SETTINGS) { launchSingleTop = true }
+                            },
+                            onOpenWorkout = {
+                                navController.navigate(Routes.WORKOUT) { launchSingleTop = true }
+                            },
+                        )
+                    }
                     composable(Routes.WORKOUT) {
                         WorkoutScreen(
                             workoutViewModel = workoutViewModel,
                             exerciseSearchViewModel = exerciseSearchViewModel,
                             onOpenSettings = {
                                 navController.navigate(Routes.SETTINGS) { launchSingleTop = true }
+                            },
+                            onOpenMain = {
+                                navController.navigate(Routes.MAIN) { launchSingleTop = true }
                             },
                         )
                     }
@@ -105,5 +146,6 @@ class MainActivity : ComponentActivity() {
     private object Routes {
         const val WORKOUT = "workout"
         const val SETTINGS = "settings"
+        const val MAIN = "Main"
     }
 }

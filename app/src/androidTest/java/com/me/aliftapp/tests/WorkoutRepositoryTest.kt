@@ -15,7 +15,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
-import org.junit.Assert.fail
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -75,17 +74,6 @@ class WorkoutRepositoryTest {
         val active = repository.getActiveSessionStream().first()
         assertEquals(session, active?.session)
         assertTrue(active!!.workoutSets.isEmpty())
-    }
-
-    @Test
-    fun startingSessionWithoutUserThrowsAndDoesNotCreateSession() = runTest {
-        try {
-            repository.startNewSession("Push Day")
-            fail("Expected a missing-user error")
-        } catch (error: IllegalStateException) {
-            assertEquals("Cannot start workout: user not found in the database.", error.message)
-        }
-        assertNull(repository.getActiveSessionStream().first())
     }
 
     @Test
@@ -176,5 +164,83 @@ class WorkoutRepositoryTest {
             1,
             database.sessionDao().getSessionWithSets(sessionId).first().workoutSets.size,
         )
+    }
+
+    @Test
+    fun discardingActiveSessionPreservesPreviousWorkout() = runTest {
+        val previousId = startSession()
+        repository.addSetToSession(previousId, "Bench Press")
+        val previous = checkNotNull(repository.getActiveSessionStream().first())
+        repository.finishSession(previous.session)
+
+        val activeId = repository.startNewSession("Second workout")
+        repository.addSetToSession(activeId, "Overhead Press")
+        val active = checkNotNull(repository.getActiveSessionStream().first())
+
+        repository.discardSession(active.session)
+
+        assertNull(repository.getActiveSessionStream().first())
+        assertNull(database.sessionDao().getSessionById(activeId))
+        val recent = repository.getThreeMostRecentSessions().first().single()
+        assertEquals(previousId, recent.session.sessionId)
+        assertEquals(previous.workoutSets, recent.workoutSets)
+    }
+
+    @Test
+    fun deletingSetByIdPreservesOtherSetsOfTheSameExercise() = runTest {
+        val sessionId = startSession()
+        repeat(2) { repository.addSetToSession(sessionId, "Bench Press") }
+        val active = repository.getActiveSessionStream()
+        val before = checkNotNull(active.first())
+        val removed = before.workoutSets.single { it.setOrder == 1 }
+        val retained = before.workoutSets.single { it.setOrder == 2 }
+
+        repository.deleteWorkoutSetById(removed.setId)
+
+        assertEquals(before.copy(workoutSets = listOf(retained)), active.first())
+    }
+
+    @Test
+    fun deletingExerciseRemovesAllItsSetsOnlyFromTheRequestedSession() = runTest {
+        val previousId = startSession()
+        repository.addSetToSession(previousId, "Bench Press")
+        val previous = checkNotNull(repository.getActiveSessionStream().first())
+        repository.finishSession(previous.session)
+        val activeId = repository.startNewSession("Second workout")
+        repeat(2) { repository.addSetToSession(activeId, "Bench Press") }
+        repository.addSetToSession(activeId, "Overhead Press")
+        val active = repository.getActiveSessionStream()
+        val before = checkNotNull(active.first())
+        val retained = before.workoutSets.single { it.exerciseName == "Overhead Press" }
+
+        repository.deleteExerciseForSession(activeId, "Bench Press")
+
+        assertEquals(before.copy(workoutSets = listOf(retained)), active.first())
+        assertEquals(
+            previous.workoutSets,
+            database.sessionDao().getSessionWithSets(previousId).first().workoutSets,
+        )
+    }
+
+    @Test
+    fun recentSessionsReturnsThreeWorkoutsInDescendingFinishOrder() = runTest {
+        val sessionId = startSession()
+        repository.addSetToSession(sessionId, "Bench Press")
+        val active = checkNotNull(repository.getActiveSessionStream().first())
+        val sessionDao = database.sessionDao()
+        val newest = active.session.copy(startTimestamp = 1000L, endTimestamp = 5000L)
+        sessionDao.updateSession(newest)
+        val earlierIds =
+            listOf(2000L, 4000L, 3000L).map { endTime ->
+                sessionDao.insertSession(newest.copy(sessionId = 0, endTimestamp = endTime))
+            }
+
+        val recent = repository.getThreeMostRecentSessions().first()
+
+        assertEquals(
+            listOf(sessionId, earlierIds[1], earlierIds[2]),
+            recent.map { it.session.sessionId },
+        )
+        assertEquals(active.workoutSets, recent.first().workoutSets)
     }
 }
