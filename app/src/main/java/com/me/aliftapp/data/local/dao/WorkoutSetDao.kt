@@ -29,6 +29,8 @@ interface WorkoutSetDao {
     suspend fun deleteExerciseForSession(sessionId: Long, exerciseName: String)
 
     @Transaction
-    @Query("SELECT * FROM workout_session ORDER BY endTimestamp DESC LIMIT 3")
+    @Query(
+        "SELECT * FROM workout_session WHERE endTimestamp IS NOT NULL ORDER BY endTimestamp DESC LIMIT 3"
+    )
     fun getThreeMostRecentSessions(): Flow<List<SessionWithSets>>
 }

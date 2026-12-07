@@ -223,6 +223,17 @@ class WorkoutRepositoryTest {
     }
 
     @Test
+    fun recentSessionsExcludeAnActiveWorkoutEvenWhenHistoryHasRoom() = runTest {
+        val completedId = startSession("Completed")
+        val completed = checkNotNull(database.sessionDao().getSessionById(completedId))
+        repository.finishSession(completed)
+        repository.startNewSession("Still training")
+
+        val recent = repository.getThreeMostRecentSessions().first()
+        assertEquals(listOf(completedId), recent.map { it.session.sessionId })
+    }
+
+    @Test
     fun recentSessionsReturnsThreeWorkoutsInDescendingFinishOrder() = runTest {
         val sessionId = startSession()
         repository.addSetToSession(sessionId, "Bench Press")

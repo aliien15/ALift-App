@@ -1,6 +1,5 @@
-package com.me.aliftapp.tests
+package com.me.aliftapp.util
 
-import com.me.aliftapp.util.TimeUtils
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Test

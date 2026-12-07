@@ -1,5 +1,6 @@
 package com.me.aliftapp.tests
 
+import android.database.sqlite.SQLiteConstraintException
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -19,6 +20,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -361,6 +363,28 @@ class DatabaseTest {
         assertEquals(newest.workoutSets.toSet(), result.first().workoutSets.toSet())
         assertEquals(emptyList<WorkoutSet>(), result[1].workoutSets)
         assertEquals(emptyList<WorkoutSet>(), result[2].workoutSets)
+    }
+
+    @Test
+    fun setsCannotReferenceMissingSessionsOrExercises() = runTest {
+        val sessionId = insertSessionWithUser()
+        exerciseDao.insertExercise(Exercise("Squat", 5.0))
+        val set =
+            WorkoutSet(
+                sessionId = sessionId,
+                exerciseName = "Squat",
+                setOrder = 1,
+                exerciseOrder = 1,
+                weight = 0.0,
+                reps = 0,
+            )
+        for (invalid in
+            listOf(set.copy(sessionId = sessionId + 1), set.copy(exerciseName = "Unknown"))) {
+            val result = runCatching { workoutSetDao.insertWorkoutSet(invalid) }
+            assertTrue(result.exceptionOrNull() is SQLiteConstraintException)
+        }
+        workoutSetDao.insertWorkoutSet(set)
+        assertEquals(1, sessionDao.getSessionWithSets(sessionId).first().workoutSets.size)
     }
 
     @Test
