@@ -9,10 +9,8 @@ import com.me.aliftapp.data.local.preferences.AppSettings
 import com.me.aliftapp.data.local.preferences.AppSettingsStore
 import com.me.aliftapp.data.repository.WorkoutRepository
 import kotlin.time.Duration.Companion.seconds
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -72,10 +70,6 @@ class ActiveWorkoutViewModel(
         _restTimeRemaining.value = 0
     }
 
-    fun startNewSession(name: String) {
-        viewModelScope.launch { workoutRepository.startNewSession(name) }
-    }
-
     fun addSetToSession(sessionId: Long, exerciseName: String) {
         viewModelScope.launch { workoutRepository.addSetToSession(sessionId, exerciseName) }
     }
@@ -102,19 +96,7 @@ class ActiveWorkoutViewModel(
         viewModelScope.launch { workoutRepository.discardSession(session) }
     }
 
-    fun generateDummyWorkoutForUi() {
-        viewModelScope.launch {
-            try {
-                val sessionId = workoutState.value?.session?.sessionId ?: 0L
-                workoutRepository.addSetToSession(sessionId, "Bench Press")
-                workoutRepository.addSetToSession(sessionId, "Bench Press")
-                workoutRepository.addSetToSession(sessionId, "Squat")
-            } catch (e: Exception) {
-                if (e is CancellationException) {
-                    ensureActive()
-                }
-                e.printStackTrace()
-            }
-        }
+    fun updateSession(session: Session) {
+        viewModelScope.launch { workoutRepository.updateSession(session) }
     }
 }

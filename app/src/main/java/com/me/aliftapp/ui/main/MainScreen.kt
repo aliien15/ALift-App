@@ -19,6 +19,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.me.aliftapp.data.repository.WorkoutRepository
 import com.me.aliftapp.util.TimeUtils
 import java.text.SimpleDateFormat
 import java.time.LocalDate
@@ -209,7 +210,9 @@ fun MainScreen(
                                     shape = RoundedCornerShape(10.dp),
                                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                                     onClick = {
-                                        mainScreenViewModel.startNewWorkout("New Workout")
+                                        mainScreenViewModel.startNewWorkout(
+                                            WorkoutRepository.DEFAULT_WORKOUT_NAME
+                                        )
                                         onOpenWorkout()
                                     },
                                 ) {

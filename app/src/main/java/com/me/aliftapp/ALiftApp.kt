@@ -5,13 +5,19 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.me.aliftapp.data.local.AppDatabase
+import com.me.aliftapp.data.local.EquipmentType
 import com.me.aliftapp.data.local.Exercise
+import com.me.aliftapp.data.local.MuscleGroup
 import com.me.aliftapp.data.local.preferences.AppSettingsStore
 import java.io.BufferedReader
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import org.json.JSONArray
+import org.json.JSONObject
 
 class ALiftApp : Application() {
     val database by lazy {
@@ -42,15 +48,31 @@ class ALiftApp : Application() {
                 (0 until jsonArray.length()).map { index ->
                     val exercise = jsonArray.getJSONObject(index)
                     val exerciseName = exercise.getString("exerciseName")
-                    val progressionWeight = exercise.getDouble("progressionWeight")
+                    val equipment = exercise.getEnumSet("equipment", EquipmentType::valueOf)
+                    val primaryMuscles = exercise.getEnumSet("primaryMuscles", MuscleGroup::valueOf)
+                    val secondaryMuscles =
+                        exercise.getEnumSet("secondaryMuscles", MuscleGroup::valueOf)
 
-                    Exercise(exerciseName, progressionWeight)
+                    Exercise(
+                        exerciseName = exerciseName,
+                        equipment = equipment,
+                        primaryMuscles = primaryMuscles,
+                        secondaryMuscles = secondaryMuscles,
+                    )
                 }
 
             database.exerciseDao().insertAllExercises(exercises)
         } catch (e: Exception) {
+            if (e is CancellationException) {
+                currentCoroutineContext().ensureActive()
+            }
             e.printStackTrace()
         }
+    }
+
+    private fun <T> JSONObject.getEnumSet(key: String, mapper: (String) -> T): Set<T> {
+        val array = optJSONArray(key) ?: return emptySet()
+        return (0 until array.length()).mapTo(mutableSetOf()) { mapper(array.getString(it)) }
     }
 
     override fun onCreate() {

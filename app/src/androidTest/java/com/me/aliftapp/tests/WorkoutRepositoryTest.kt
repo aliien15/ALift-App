@@ -4,7 +4,6 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.me.aliftapp.data.local.AppDatabase
-import com.me.aliftapp.data.local.Exercise
 import com.me.aliftapp.data.local.Session
 import com.me.aliftapp.data.local.User
 import com.me.aliftapp.data.repository.WorkoutRepository
@@ -48,7 +47,7 @@ class WorkoutRepositoryTest {
         database
             .exerciseDao()
             .insertAllExercises(
-                listOf(Exercise("Bench Press", 2.5), Exercise("Overhead Press", 1.0))
+                listOf(exerciseFixture("Bench Press"), exerciseFixture("Overhead Press"))
             )
         return repository.startNewSession(name)
     }

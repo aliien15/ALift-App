@@ -4,11 +4,15 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -22,7 +26,6 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.me.aliftapp.data.local.AppDatabase
-import com.me.aliftapp.data.local.Exercise
 import com.me.aliftapp.data.repository.ExerciseRepository
 import com.me.aliftapp.data.repository.UserRepository
 import com.me.aliftapp.data.repository.WorkoutRepository
@@ -73,7 +76,9 @@ class WorkoutFlowTest {
         runBlocking {
             database
                 .exerciseDao()
-                .insertAllExercises(listOf(Exercise("Bench Press", 2.5), Exercise("Squat", 5.0)))
+                .insertAllExercises(
+                    listOf(exerciseFixture("Bench Press"), exerciseFixture("Squat"))
+                )
         }
     }
 
@@ -96,7 +101,7 @@ class WorkoutFlowTest {
 
         compose.onNodeWithText("+ Add Exercise").performClick()
         awaitText("Bench Press")
-        val searchField = compose.onNode(hasSetTextAction())
+        val searchField = compose.onNode(hasSetTextAction() and hasAnyAncestor(isDialog()))
         searchField.performTextReplacement("no match")
         compose.waitUntil(5_000) { search.exerciseList.value.isEmpty() }
         compose.onNodeWithText("Bench Press").assertDoesNotExist()
@@ -104,13 +109,13 @@ class WorkoutFlowTest {
         awaitText("Squat")
         searchField.performTextReplacement("bEnCh")
         compose.waitUntil(5_000) {
-            search.exerciseList.value.map { it.exercise.exerciseName } == listOf("Bench Press")
+            search.exerciseList.value.map { it.exerciseName } == listOf("Bench Press")
         }
         compose.onNodeWithText("Squat").assertDoesNotExist()
         compose.onNodeWithText("Bench Press").performClick()
 
-        awaitText("--- reps")
-        compose.onNode(hasText("--- reps") and hasClickAction()).performClick()
+        awaitText("reps")
+        compose.onNode(setRow).performClick()
         compose.waitUntil(5_000) {
             workout.workoutState.value?.workoutSets?.singleOrNull()?.isCompleted == true
         }
@@ -120,7 +125,7 @@ class WorkoutFlowTest {
                 .fetchSemanticsNodes()
                 .isNotEmpty()
         }
-        compose.onNode(hasText("✓") and hasClickAction() and !hasText("--- reps")).performClick()
+        compose.onNode(hasText("✓") and hasClickAction() and !hasText("reps")).performClick()
 
         compose.waitUntil(5_000) {
             main.userSessions.value == 1 &&
@@ -133,6 +138,43 @@ class WorkoutFlowTest {
         compose.onNodeWithText("Total Unique Exercises: 1").assertExists()
         compose.onNode(hasScrollAction()).performScrollToNode(hasText("1 exercise • 1 set"))
         compose.onNodeWithText("1 exercise • 1 set").assertIsDisplayed()
+    }
+
+    @Test
+    fun editingWorkoutNameValidatesInputAndPersistsTrimmedName() {
+        showScreens()
+        compose.onNodeWithText("Start Empty Workout").performClick()
+        compose.waitUntil(5_000) { workout.workoutState.value != null }
+
+        val initialSession = checkNotNull(workout.workoutState.value).session
+        val title = compose.onNode(hasSetTextAction())
+        assertEquals("New Workout", initialSession.name)
+        compose.onNodeWithText("New Workout").assertIsDisplayed()
+
+        val enteredName = "  Upper body  "
+        title.performTextReplacement(enteredName)
+        title.assertTextEquals(enteredName)
+        awaitWorkoutName("Upper body")
+
+        for (invalidName in listOf("Upper\nbody", "x".repeat(41))) {
+            title.performTextReplacement(invalidName)
+            title.assertTextEquals(enteredName)
+        }
+
+        val sessions = database.sessionDao()
+        assertEquals(
+            initialSession.copy(name = "Upper body"),
+            runBlocking { sessions.getSessionById(initialSession.sessionId) },
+        )
+
+        title.performTextReplacement("   ")
+        awaitWorkoutName("New Workout")
+        title.performTextReplacement("")
+        compose.onNodeWithText("New Workout").assertIsDisplayed()
+        assertEquals(
+            initialSession,
+            runBlocking { sessions.getSessionById(initialSession.sessionId) },
+        )
     }
 
     @Test
@@ -149,10 +191,10 @@ class WorkoutFlowTest {
         compose.onNodeWithText("Resume Workout").performClick()
         awaitText("Leg day")
         compose.onNodeWithText("00:00").assertIsDisplayed()
-        awaitText("--- reps")
-        compose.onNode(hasText("--- reps") and hasClickAction()).performTouchInput { swipeLeft() }
+        awaitText("reps")
+        compose.onNode(setRow).performTouchInput { swipeLeft() }
         compose.waitUntil(5_000) { workout.workoutState.value?.workoutSets?.isEmpty() == true }
-        compose.onNodeWithText("--- reps").assertDoesNotExist()
+        compose.onNodeWithText("reps").assertDoesNotExist()
 
         compose.onNodeWithText("-").performClick()
         awaitText("Start Empty Workout")
@@ -172,8 +214,8 @@ class WorkoutFlowTest {
         }
         showScreens(openWorkout = true)
         compose.waitUntil(5_000) { workout.settingsState.value?.autoStartRestTimer == false }
-        awaitText("--- reps")
-        val set = compose.onNode(hasText("--- reps") and hasClickAction())
+        awaitText("reps")
+        val set = compose.onNode(setRow)
         set.performClick()
         compose.waitUntil(5_000) {
             workout.workoutState.value?.workoutSets?.singleOrNull()?.isCompleted == true
@@ -183,7 +225,70 @@ class WorkoutFlowTest {
         compose.waitUntil(5_000) {
             workout.workoutState.value?.workoutSets?.singleOrNull()?.isCompleted == false
         }
-        compose.onNode(hasText("1") and hasText("--- reps")).assertIsDisplayed()
+        compose.onNode(setRow and hasText("1")).assertIsDisplayed()
+    }
+
+    @Test
+    fun editingSetWeightAndRepsValidatesInputAndPersistsChanges() {
+        val sessionId = runBlocking {
+            val id = workouts.startNewSession("Push day")
+            workouts.addSetToSession(id, "Bench Press")
+            val set = database.sessionDao().getSessionWithSets(id).first().workoutSets.single()
+            workouts.updateSet(set.copy(weight = 20.0, reps = 8))
+            id
+        }
+        showScreens(openWorkout = true)
+        awaitText("reps")
+
+        val fields = compose.onAllNodes(hasSetTextAction(), useUnmergedTree = true)
+        fields.assertCountEquals(3)
+        val weight = fields[1]
+        val reps = fields[2]
+        weight.assertTextEquals("20")
+        reps.assertTextEquals("8")
+
+        weight.performTextReplacement("22,50")
+        weight.assertTextEquals("22.50")
+        awaitSetValues(weight = 22.5, reps = 8)
+
+        reps.performTextReplacement("12")
+        reps.assertTextEquals("12")
+        awaitSetValues(weight = 22.5, reps = 12)
+
+        for (invalidWeight in listOf("2.2.5", "22kg", "1234567")) {
+            weight.performTextReplacement(invalidWeight)
+            weight.assertTextEquals("22.50")
+        }
+        for (invalidReps in listOf("1.2", "12345")) {
+            reps.performTextReplacement(invalidReps)
+            reps.assertTextEquals("12")
+        }
+
+        val savedSet = runBlocking {
+            database.sessionDao().getSessionWithSets(sessionId).first().workoutSets.single()
+        }
+        assertEquals(22.5, savedSet.weight, 0.0)
+        assertEquals(12, savedSet.reps)
+
+        weight.performTextReplacement("")
+        awaitSetValues(weight = 0.0, reps = 12)
+        reps.performTextReplacement("")
+        awaitSetValues(weight = 0.0, reps = 0)
+
+        compose.onAllNodes(hasText("---"), useUnmergedTree = true).assertCountEquals(2)
+    }
+
+    private val setRow = hasClickAction() and hasText("kg") and hasText("reps")
+
+    private fun awaitWorkoutName(name: String) {
+        compose.waitUntil(5_000) { workout.workoutState.value?.session?.name == name }
+    }
+
+    private fun awaitSetValues(weight: Double, reps: Int) {
+        compose.waitUntil(5_000) {
+            val set = workout.workoutState.value?.workoutSets?.singleOrNull()
+            set?.weight == weight && set.reps == reps
+        }
     }
 
     private fun showScreens(openWorkout: Boolean = false) {

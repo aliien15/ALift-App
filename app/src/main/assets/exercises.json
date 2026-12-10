@@ -1,14 +1,26 @@
 [
   {
     "exerciseName": "Bench Press",
-    "progressionWeight": 2.5
+    "equipment": ["BARBELL", "BENCH"],
+    "primaryMuscles": ["CHEST"],
+    "secondaryMuscles": ["TRICEPS", "FRONT_DELTS"]
   },
   {
     "exerciseName": "Squat",
-    "progressionWeight": 2.5
+    "equipment": ["BARBELL"],
+    "primaryMuscles": ["QUADS", "GLUTES"],
+    "secondaryMuscles": ["HAMSTRINGS", "ADDUCTORS", "LOWER_BACK", "ABS"]
   },
   {
     "exerciseName": "Deadlift",
-    "progressionWeight": 2.5
+    "equipment": ["BARBELL"],
+    "primaryMuscles": ["HAMSTRINGS", "GLUTES", "LOWER_BACK"],
+    "secondaryMuscles": ["QUADS", "TRAPS", "UPPER_BACK", "FOREARMS"]
+  },
+  {
+    "exerciseName": "Push-Ups",
+    "equipment": [],
+    "primaryMuscles": ["CHEST"],
+    "secondaryMuscles": ["TRICEPS", "FRONT_DELTS"]
   }
 ]

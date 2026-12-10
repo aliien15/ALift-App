@@ -5,7 +5,6 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.me.aliftapp.data.local.AppDatabase
-import com.me.aliftapp.data.local.Exercise
 import com.me.aliftapp.data.local.Session
 import com.me.aliftapp.data.local.SessionWithSets
 import com.me.aliftapp.data.local.User
@@ -72,7 +71,7 @@ class DatabaseTest {
 
     @Test
     fun sessionAndSetsConnection() = runTest {
-        val dummyExercise = Exercise("Bench Press", 2.5)
+        val dummyExercise = exerciseFixture("Bench Press")
         exerciseDao.insertExercise(dummyExercise)
 
         val dummyUser = User(uuid = "test-uuid-2", name = "Sam", currentStreak = 5)
@@ -113,7 +112,7 @@ class DatabaseTest {
 
     @Test
     fun deleteSetInSession() = runTest {
-        val dummyExercise = Exercise("Bench Press", 2.5)
+        val dummyExercise = exerciseFixture("Bench Press")
         exerciseDao.insertExercise(dummyExercise)
 
         val dummyUser = User(uuid = "test-uuid3", name = "Francisco", currentStreak = 14)
@@ -309,7 +308,7 @@ class DatabaseTest {
             .forEach { workoutSetDao.updateSet(it.copy(isCompleted = true)) }
         val otherSet = sessionDao.getSessionWithSets(otherSessionId).first().workoutSets.single()
         workoutSetDao.updateSet(otherSet.copy(isCompleted = true))
-        exerciseDao.insertExercise(Exercise("Deadlift", 5.0))
+        exerciseDao.insertExercise(exerciseFixture("Deadlift"))
         workoutSetDao.insertWorkoutSet(
             otherSet.copy(
                 setId = 0,
@@ -368,7 +367,7 @@ class DatabaseTest {
     @Test
     fun setsCannotReferenceMissingSessionsOrExercises() = runTest {
         val sessionId = insertSessionWithUser()
-        exerciseDao.insertExercise(Exercise("Squat", 5.0))
+        exerciseDao.insertExercise(exerciseFixture("Squat"))
         val set =
             WorkoutSet(
                 sessionId = sessionId,
@@ -389,19 +388,13 @@ class DatabaseTest {
 
     @Test
     fun allAndSearchedExercisesAreOrderedByName() = runTest {
-        val squat = Exercise("Squat", 5.0)
-        val overhead = Exercise("Overhead Press", 1.0)
-        val bench = Exercise("Bench Press", 2.5)
+        val squat = exerciseFixture("Squat")
+        val overhead = exerciseFixture("Overhead Press")
+        val bench = exerciseFixture("Bench Press")
         exerciseDao.insertAllExercises(listOf(squat, overhead, bench))
 
-        assertEquals(
-            listOf(bench, overhead, squat),
-            exerciseDao.getAllExercisesWithEquipment().first().map { it.exercise },
-        )
-        assertEquals(
-            listOf(bench, overhead),
-            exerciseDao.getAllSearchedExercisesWithEquipment("press").first().map { it.exercise },
-        )
+        assertEquals(listOf(bench, overhead, squat), exerciseDao.getAllExercises().first())
+        assertEquals(listOf(bench, overhead), exerciseDao.getSearchedExercises("press").first())
     }
 
     private suspend fun insertSessionsWithSets(): Pair<Long, Long> {
@@ -410,7 +403,9 @@ class DatabaseTest {
             sessionDao.insertSession(
                 Session(startTimestamp = 2000L, name = "Full Body", uuid = setTestUser.uuid)
             )
-        exerciseDao.insertAllExercises(listOf(Exercise("Bench Press", 2.5), Exercise("Squat", 5.0)))
+        exerciseDao.insertAllExercises(
+            listOf(exerciseFixture("Bench Press"), exerciseFixture("Squat"))
+        )
         val bench =
             WorkoutSet(
                 sessionId = sessionId,

@@ -8,6 +8,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
@@ -17,11 +20,18 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.me.aliftapp.data.local.preferences.AppSettings
+import com.me.aliftapp.data.repository.WorkoutRepository
 import com.me.aliftapp.util.TimeUtils
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.delay
@@ -67,13 +77,68 @@ fun WorkoutScreen(
                     .padding(16.dp),
             contentAlignment = Alignment.Center,
         ) {
-            Text(
-                text = workout?.session?.name ?: "New Workout",
-                style = MaterialTheme.typography.headlineMedium,
-                color = MaterialTheme.colorScheme.onBackground,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(horizontal = 56.dp),
+            val focusManager = LocalFocusManager.current
+            var workoutName by
+                remember(workout?.session?.sessionId) {
+                    val savedName = workout?.session?.name
+                    mutableStateOf(
+                        if (
+                            savedName.isNullOrBlank() ||
+                                savedName == WorkoutRepository.DEFAULT_WORKOUT_NAME
+                        ) {
+                            ""
+                        } else {
+                            savedName
+                        }
+                    )
+                }
+
+            BasicTextField(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 56.dp),
+                value = workoutName,
+                onValueChange = { newValue ->
+                    if (newValue.contains('\n') || newValue.length > 40) {
+                        return@BasicTextField
+                    }
+
+                    workoutName = newValue
+
+                    val savedName =
+                        newValue.trim().ifBlank { WorkoutRepository.DEFAULT_WORKOUT_NAME }
+                    workout?.session?.let { activeSession ->
+                        if (savedName != activeSession.name) {
+                            workoutViewModel.updateSession(activeSession.copy(name = savedName))
+                        }
+                    }
+                },
+                singleLine = true,
+                textStyle =
+                    MaterialTheme.typography.headlineMedium.copy(
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                    ),
+                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                keyboardOptions =
+                    KeyboardOptions(
+                        capitalization = KeyboardCapitalization.Words,
+                        imeAction = ImeAction.Done,
+                    ),
+                keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
+                decorationBox = { innerTextField ->
+                    Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        if (workoutName.isEmpty()) {
+                            Text(
+                                text = WorkoutRepository.DEFAULT_WORKOUT_NAME,
+                                style = MaterialTheme.typography.headlineMedium,
+                                color =
+                                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        innerTextField()
+                    }
+                },
             )
 
             Button(
@@ -142,13 +207,12 @@ fun WorkoutScreen(
 
                         workoutSets.forEachIndexed { index, workoutSet ->
                             key(workoutSet.setId) {
-                                val dismissState = rememberSwipeToDismissBoxState()
                                 val backgroundColor =
                                     if (workoutSet.isCompleted) MaterialTheme.colorScheme.tertiary
                                     else MaterialTheme.colorScheme.background
 
                                 SwipeToDismissBox(
-                                    state = dismissState,
+                                    state = rememberSwipeToDismissBoxState(),
                                     enableDismissFromStartToEnd = false,
                                     onDismiss = { dismissValue ->
                                         if (dismissValue == SwipeToDismissBoxValue.EndToStart) {
@@ -205,16 +269,205 @@ fun WorkoutScreen(
                                             horizontalArrangement = Arrangement.SpaceBetween,
                                             verticalAlignment = Alignment.CenterVertically,
                                         ) {
-                                            if (workoutSet.isCompleted) {
-                                                Text(text = "✓", fontWeight = FontWeight.Bold)
-                                            } else {
-                                                Text(
-                                                    text = "${index + 1}",
-                                                    fontWeight = FontWeight.Bold,
-                                                )
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                            ) {
+                                                if (workoutSet.isCompleted) {
+                                                    Text(text = "✓", fontWeight = FontWeight.Bold)
+                                                } else {
+                                                    Text(
+                                                        text = "${index + 1}",
+                                                        fontWeight = FontWeight.Bold,
+                                                    )
+                                                }
                                             }
-                                            Text(text = "--- kg")
-                                            Text(text = "--- reps")
+
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                            ) {
+                                                var setWeight by
+                                                    remember(workoutSet.setId) {
+                                                        mutableStateOf(
+                                                            when {
+                                                                workoutSet.weight == 0.0 -> ""
+                                                                workoutSet.weight % 1.0 == 0.0 ->
+                                                                    workoutSet.weight
+                                                                        .toInt()
+                                                                        .toString()
+
+                                                                else -> workoutSet.weight.toString()
+                                                            }
+                                                        )
+                                                    }
+
+                                                BasicTextField(
+                                                    modifier = Modifier.width(64.dp),
+                                                    value = setWeight,
+                                                    onValueChange = { newValue ->
+                                                        val normalized = newValue.replace(",", ".")
+
+                                                        if (
+                                                            normalized.length > 6 ||
+                                                                normalized.count { it == '.' } >
+                                                                    1 ||
+                                                                normalized.any {
+                                                                    !it.isDigit() && it != '.'
+                                                                }
+                                                        ) {
+                                                            return@BasicTextField
+                                                        }
+
+                                                        setWeight = normalized
+
+                                                        val parsedWeight =
+                                                            if (normalized.isEmpty()) 0.0
+                                                            else normalized.toDoubleOrNull()
+                                                        if (
+                                                            parsedWeight != null &&
+                                                                parsedWeight != workoutSet.weight
+                                                        ) {
+                                                            workoutViewModel.updateSet(
+                                                                workoutSet.copy(
+                                                                    weight = parsedWeight
+                                                                )
+                                                            )
+                                                        }
+                                                    },
+                                                    singleLine = true,
+                                                    textStyle =
+                                                        MaterialTheme.typography.bodyMedium.copy(
+                                                            color =
+                                                                MaterialTheme.colorScheme
+                                                                    .onSurfaceVariant,
+                                                            textAlign = TextAlign.Center,
+                                                        ),
+                                                    cursorBrush =
+                                                        SolidColor(
+                                                            MaterialTheme.colorScheme.primary
+                                                        ),
+                                                    keyboardOptions =
+                                                        KeyboardOptions(
+                                                            keyboardType = KeyboardType.Decimal
+                                                        ),
+                                                    decorationBox = { innerTextField ->
+                                                        Box(
+                                                            modifier =
+                                                                Modifier.fillMaxWidth()
+                                                                    .clip(RoundedCornerShape(8.dp))
+                                                                    .background(
+                                                                        MaterialTheme.colorScheme
+                                                                            .surfaceVariant
+                                                                    )
+                                                                    .padding(
+                                                                        vertical = 6.dp,
+                                                                        horizontal = 4.dp,
+                                                                    ),
+                                                            contentAlignment = Alignment.Center,
+                                                        ) {
+                                                            if (setWeight.isEmpty()) {
+                                                                Text(
+                                                                    text = "---",
+                                                                    style =
+                                                                        MaterialTheme.typography
+                                                                            .bodyMedium,
+                                                                    color =
+                                                                        MaterialTheme.colorScheme
+                                                                            .onSurfaceVariant
+                                                                            .copy(alpha = 0.6f),
+                                                                )
+                                                            }
+                                                            innerTextField()
+                                                        }
+                                                    },
+                                                )
+
+                                                Text(text = "kg")
+                                            }
+
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                            ) {
+                                                var setReps by
+                                                    remember(workoutSet.setId) {
+                                                        mutableStateOf(
+                                                            if (workoutSet.reps == 0) ""
+                                                            else workoutSet.reps.toString()
+                                                        )
+                                                    }
+
+                                                BasicTextField(
+                                                    modifier = Modifier.width(64.dp),
+                                                    value = setReps,
+                                                    onValueChange = { newValue ->
+                                                        if (
+                                                            newValue.length > 4 ||
+                                                                !newValue.all { it.isDigit() }
+                                                        ) {
+                                                            return@BasicTextField
+                                                        }
+
+                                                        setReps = newValue
+
+                                                        val parsedReps = newValue.toIntOrNull() ?: 0
+                                                        if (parsedReps != workoutSet.reps) {
+                                                            workoutViewModel.updateSet(
+                                                                workoutSet.copy(reps = parsedReps)
+                                                            )
+                                                        }
+                                                    },
+                                                    singleLine = true,
+                                                    textStyle =
+                                                        MaterialTheme.typography.bodyMedium.copy(
+                                                            color =
+                                                                MaterialTheme.colorScheme
+                                                                    .onSurfaceVariant,
+                                                            textAlign = TextAlign.Center,
+                                                        ),
+                                                    cursorBrush =
+                                                        SolidColor(
+                                                            MaterialTheme.colorScheme.primary
+                                                        ),
+                                                    keyboardOptions =
+                                                        KeyboardOptions(
+                                                            keyboardType = KeyboardType.Number
+                                                        ),
+                                                    decorationBox = { innerTextField ->
+                                                        Box(
+                                                            modifier =
+                                                                Modifier.fillMaxWidth()
+                                                                    .clip(RoundedCornerShape(8.dp))
+                                                                    .background(
+                                                                        MaterialTheme.colorScheme
+                                                                            .surfaceVariant
+                                                                    )
+                                                                    .padding(
+                                                                        vertical = 6.dp,
+                                                                        horizontal = 4.dp,
+                                                                    ),
+                                                            contentAlignment = Alignment.Center,
+                                                        ) {
+                                                            if (setReps.isEmpty()) {
+                                                                Text(
+                                                                    text = "---",
+                                                                    style =
+                                                                        MaterialTheme.typography
+                                                                            .bodyMedium,
+                                                                    color =
+                                                                        MaterialTheme.colorScheme
+                                                                            .onSurfaceVariant
+                                                                            .copy(alpha = 0.6f),
+                                                                )
+                                                            }
+                                                            innerTextField()
+                                                        }
+                                                    },
+                                                )
+
+                                                Text(text = "reps")
+                                            }
                                         }
                                     }
                                 }
@@ -378,13 +631,13 @@ fun WorkoutScreen(
                         contentPadding = PaddingValues(16.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        items(items = exercises, key = { it.exercise.exerciseName }) { item ->
+                        items(items = exercises, key = { it.exerciseName }) { item ->
                             OutlinedCard(
                                 onClick = {
                                     workout?.session?.let { activeSession ->
                                         workoutViewModel.addSetToSession(
                                             activeSession.sessionId,
-                                            item.exercise.exerciseName,
+                                            item.exerciseName,
                                         )
                                         isSearchingExercise = false
                                     }
@@ -404,7 +657,7 @@ fun WorkoutScreen(
                                             .padding(horizontal = 16.dp, vertical = 14.dp)
                                 ) {
                                     Text(
-                                        text = item.exercise.exerciseName,
+                                        text = item.exerciseName,
                                         style = MaterialTheme.typography.titleMedium,
                                         fontWeight = FontWeight.Medium,
                                     )

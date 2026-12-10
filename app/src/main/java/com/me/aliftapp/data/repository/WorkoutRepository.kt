@@ -16,6 +16,10 @@ class WorkoutRepository(
     private val workoutSetDao: WorkoutSetDao,
     private val userDao: UserDao,
 ) {
+    companion object {
+        const val DEFAULT_WORKOUT_NAME = "New Workout"
+    }
+
     fun getActiveSessionStream(): Flow<SessionWithSets?> {
         return sessionDao.getActiveSessionWithSets()
     }
@@ -67,6 +71,10 @@ class WorkoutRepository(
     suspend fun discardSession(session: Session) {
         workoutSetDao.deleteAllSetsForSession(session.sessionId)
         sessionDao.discardSession(session.sessionId)
+    }
+
+    suspend fun updateSession(session: Session) {
+        sessionDao.updateSession(session)
     }
 
     suspend fun deleteExerciseForSession(sessionId: Long, exerciseName: String) {
