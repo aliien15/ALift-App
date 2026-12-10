@@ -106,6 +106,6 @@ class MainScreenViewModel(
             )
     }
 
-    fun startNewWorkout(name: String) =
+    fun startNewWorkout(name: String = WorkoutRepository.DEFAULT_WORKOUT_NAME) =
         viewModelScope.launch { workoutRepository.startNewSession(name) }
 }

@@ -9,6 +9,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
@@ -20,13 +21,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.me.aliftapp.data.local.preferences.AppSettings
+import com.me.aliftapp.data.repository.WorkoutRepository
 import com.me.aliftapp.util.TimeUtils
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.delay
@@ -72,13 +77,68 @@ fun WorkoutScreen(
                     .padding(16.dp),
             contentAlignment = Alignment.Center,
         ) {
-            Text(
-                text = workout?.session?.name ?: "New Workout",
-                style = MaterialTheme.typography.headlineMedium,
-                color = MaterialTheme.colorScheme.onBackground,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(horizontal = 56.dp),
+            val focusManager = LocalFocusManager.current
+            var workoutName by
+                remember(workout?.session?.sessionId) {
+                    val savedName = workout?.session?.name
+                    mutableStateOf(
+                        if (
+                            savedName.isNullOrBlank() ||
+                                savedName == WorkoutRepository.DEFAULT_WORKOUT_NAME
+                        ) {
+                            ""
+                        } else {
+                            savedName
+                        }
+                    )
+                }
+
+            BasicTextField(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 56.dp),
+                value = workoutName,
+                onValueChange = { newValue ->
+                    if (newValue.contains('\n') || newValue.length > 40) {
+                        return@BasicTextField
+                    }
+
+                    workoutName = newValue
+
+                    val savedName =
+                        newValue.trim().ifBlank { WorkoutRepository.DEFAULT_WORKOUT_NAME }
+                    workout?.session?.let { activeSession ->
+                        if (savedName != activeSession.name) {
+                            workoutViewModel.updateSession(activeSession.copy(name = savedName))
+                        }
+                    }
+                },
+                singleLine = true,
+                textStyle =
+                    MaterialTheme.typography.headlineMedium.copy(
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                    ),
+                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                keyboardOptions =
+                    KeyboardOptions(
+                        capitalization = KeyboardCapitalization.Words,
+                        imeAction = ImeAction.Done,
+                    ),
+                keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
+                decorationBox = { innerTextField ->
+                    Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        if (workoutName.isEmpty()) {
+                            Text(
+                                text = WorkoutRepository.DEFAULT_WORKOUT_NAME,
+                                style = MaterialTheme.typography.headlineMedium,
+                                color =
+                                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        innerTextField()
+                    }
+                },
             )
 
             Button(
