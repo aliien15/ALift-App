@@ -17,6 +17,15 @@ class ConvertersTest {
     }
 
     @Test
+    fun bodyweightHasDisplayNameAndRoundTripsInEquipmentSets() {
+        val equipment = linkedSetOf(EquipmentType.BODYWEIGHT, EquipmentType.BENCH)
+
+        assertEquals("Bodyweight", EquipmentType.BODYWEIGHT.displayName)
+        assertEquals("BODYWEIGHT,BENCH", converters.fromEquipmentSet(equipment))
+        assertEquals(equipment, converters.toEquipmentSet("BODYWEIGHT,BENCH"))
+    }
+
+    @Test
     fun muscleGroupSetsUseEnumNamesAndRoundTrip() {
         val muscles = linkedSetOf(MuscleGroup.LOWER_BACK, MuscleGroup.GLUTES)
 

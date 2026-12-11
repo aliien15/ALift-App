@@ -1,6 +1,7 @@
 package com.me.aliftapp.data.local
 
 enum class EquipmentType(val displayName: String) {
+    BODYWEIGHT("Bodyweight"),
     BARBELL("Barbell"),
     DUMBBELL("Dumbbell"),
     KETTLEBELL("Kettlebell"),
