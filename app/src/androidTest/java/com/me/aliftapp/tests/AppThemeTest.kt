@@ -14,6 +14,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.me.aliftapp.ui.theme.ALiftAppTheme
 import com.me.aliftapp.ui.theme.BackgroundDark
 import com.me.aliftapp.ui.theme.BackgroundLight
+import com.me.aliftapp.ui.theme.CompletedGreenDark
+import com.me.aliftapp.ui.theme.CompletedGreenLight
 import com.me.aliftapp.ui.theme.TextDark
 import com.me.aliftapp.ui.theme.TextLight
 import org.junit.Assert.assertEquals
@@ -24,6 +26,24 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class AppThemeTest {
     @get:Rule val compose = createComposeRule()
+
+    @Test
+    fun appThemeUsesCompletedGreenForPrimaryAndSecondaryContainers() {
+        val dark = mutableStateOf(false)
+        var containers = Color.Unspecified to Color.Unspecified
+        compose.setContent {
+            ALiftAppTheme(darkTheme = dark.value, dynamicColor = false) {
+                val scheme = MaterialTheme.colorScheme
+                SideEffect { containers = scheme.primaryContainer to scheme.secondaryContainer }
+            }
+        }
+
+        compose.runOnIdle {
+            assertEquals(CompletedGreenLight to CompletedGreenLight, containers)
+            dark.value = true
+        }
+        compose.runOnIdle { assertEquals(CompletedGreenDark to CompletedGreenDark, containers) }
+    }
 
     @Test
     fun themeUsesAppColorsByDefaultAndPlatformColorsWhenSupportedAndEnabled() {
