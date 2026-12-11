@@ -19,7 +19,7 @@
   },
   {
     "exerciseName": "Push-Ups",
-    "equipment": [],
+    "equipment": ["BODYWEIGHT"],
     "primaryMuscles": ["CHEST"],
     "secondaryMuscles": ["TRICEPS", "FRONT_DELTS"]
   }

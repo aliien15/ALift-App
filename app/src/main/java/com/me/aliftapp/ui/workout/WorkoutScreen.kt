@@ -838,6 +838,12 @@ fun WorkoutScreen(
                                         style = MaterialTheme.typography.titleMedium,
                                         fontWeight = FontWeight.Medium,
                                     )
+
+                                    Text(
+                                        text =
+                                            "${item.primaryMuscles.joinToString { it.displayName }} • ${item.equipment.joinToString { it.displayName }}",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                    )
                                 }
                             }
                         }
