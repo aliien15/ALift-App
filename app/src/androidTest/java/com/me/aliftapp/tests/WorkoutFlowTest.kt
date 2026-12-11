@@ -17,6 +17,7 @@ import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -174,7 +175,7 @@ class WorkoutFlowTest {
         showScreens(openWorkout = true)
         val addExercise = compose.onNodeWithText("+ Add Exercise")
         val toggle = compose.onNodeWithContentDescription("Toggle filters")
-        val equipment = compose.onNodeWithText("Dumbbell")
+        val equipment = compose.onNode(hasText("Dumbbell") and isSelectable())
         val chest = compose.onNodeWithText("Chest")
         val searchField = compose.onNode(hasSetTextAction() and hasAnyAncestor(isDialog()))
         val clear = compose.onNodeWithText("Clear all")
