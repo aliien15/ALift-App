@@ -6,6 +6,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
@@ -13,10 +17,12 @@ import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
@@ -24,14 +30,19 @@ import androidx.compose.ui.test.swipeLeft
 import androidx.lifecycle.viewModelScope
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import androidx.test.espresso.Espresso.closeSoftKeyboard
+import androidx.test.espresso.Espresso.pressBack
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.me.aliftapp.data.local.AppDatabase
+import com.me.aliftapp.data.local.EquipmentType
+import com.me.aliftapp.data.local.MuscleGroup
 import com.me.aliftapp.data.repository.ExerciseRepository
 import com.me.aliftapp.data.repository.UserRepository
 import com.me.aliftapp.data.repository.WorkoutRepository
 import com.me.aliftapp.ui.main.MainScreen
 import com.me.aliftapp.ui.main.MainScreenViewModel
 import com.me.aliftapp.ui.workout.ActiveWorkoutViewModel
+import com.me.aliftapp.ui.workout.ExerciseFilter
 import com.me.aliftapp.ui.workout.ExerciseSearchViewModel
 import com.me.aliftapp.ui.workout.WorkoutScreen
 import kotlinx.coroutines.cancel
@@ -138,6 +149,98 @@ class WorkoutFlowTest {
         compose.onNodeWithText("Total Unique Exercises: 1").assertExists()
         compose.onNode(hasScrollAction()).performScrollToNode(hasText("1 exercise • 1 set"))
         compose.onNodeWithText("1 exercise • 1 set").assertIsDisplayed()
+    }
+
+    @Test
+    fun exercisePickerFiltersResultsAndResetsWhenDismissedOrExerciseIsAdded() {
+        runBlocking {
+            workouts.startNewSession("Push day")
+            database
+                .exerciseDao()
+                .insertAllExercises(
+                    listOf(
+                        exerciseFixture("Dumbbell Fly")
+                            .copy(
+                                equipment = setOf(EquipmentType.DUMBBELL),
+                                primaryMuscles = setOf(MuscleGroup.CHEST),
+                            ),
+                        exerciseFixture("Dumbbell Curl")
+                            .copy(
+                                equipment = setOf(EquipmentType.DUMBBELL),
+                                primaryMuscles = setOf(MuscleGroup.BICEPS),
+                            ),
+                    )
+                )
+        }
+        showScreens(openWorkout = true)
+        val addExercise = compose.onNodeWithText("+ Add Exercise")
+        val toggle = compose.onNodeWithContentDescription("Toggle filters")
+        val equipment = compose.onNode(hasText("Dumbbell") and isSelectable())
+        val chest = compose.onNodeWithText("Chest")
+        val searchField = compose.onNode(hasSetTextAction() and hasAnyAncestor(isDialog()))
+        val clear = compose.onNodeWithText("Clear all")
+        val badgeOne = compose.onNode(hasText("1") and hasAnyAncestor(isDialog()))
+        val badgeTwo = compose.onNode(hasText("2") and hasAnyAncestor(isDialog()))
+
+        addExercise.performClick()
+        awaitText("Bench Press")
+        toggle.assertIsOff()
+        equipment.assertDoesNotExist()
+        toggle.performClick()
+        toggle.assertIsOn()
+        clear.assertDoesNotExist()
+        equipment.assertIsNotSelected().performClick().assertIsSelected()
+        badgeOne.assertExists()
+        equipment.performClick().assertIsNotSelected()
+        badgeOne.assertDoesNotExist()
+        equipment.performClick().assertIsSelected()
+        chest.performScrollTo().assertIsNotSelected().performClick().assertIsSelected()
+        badgeTwo.assertExists()
+
+        toggle.performClick()
+        toggle.assertIsOff()
+        equipment.assertDoesNotExist()
+        badgeTwo.assertExists()
+        awaitText("Dumbbell Fly")
+        compose.onNodeWithText("Dumbbell Curl").assertDoesNotExist()
+        compose.onNodeWithText("Bench Press").assertDoesNotExist()
+
+        searchField.performTextReplacement("Dumbbell")
+        toggle.performClick()
+        clear.assertIsDisplayed().performClick()
+        clear.assertDoesNotExist()
+        badgeTwo.assertDoesNotExist()
+        equipment.assertIsNotSelected()
+        chest.assertIsNotSelected()
+        assertEquals("Dumbbell", search.searchQuery.value)
+        toggle.performClick()
+        awaitText("Dumbbell Curl")
+        compose.onNodeWithText("Bench Press").assertDoesNotExist()
+
+        toggle.performClick()
+        equipment.performClick()
+        closeSoftKeyboard()
+        pressBack()
+        toggle.assertDoesNotExist()
+        assertEquals("", search.searchQuery.value)
+        assertEquals(ExerciseFilter(), search.filter.value)
+
+        addExercise.performClick()
+        awaitText("Bench Press")
+        toggle.assertIsOff()
+        badgeOne.assertDoesNotExist()
+        searchField.performTextReplacement("Fly")
+        toggle.performClick()
+        equipment.performClick()
+        toggle.performClick()
+        awaitText("Dumbbell Fly")
+        compose.onNodeWithText("Dumbbell Fly").performClick()
+        toggle.assertDoesNotExist()
+        assertEquals("", search.searchQuery.value)
+        assertEquals(ExerciseFilter(), search.filter.value)
+        compose.waitUntil(5_000) {
+            workout.workoutState.value?.workoutSets?.singleOrNull()?.exerciseName == "Dumbbell Fly"
+        }
     }
 
     @Test

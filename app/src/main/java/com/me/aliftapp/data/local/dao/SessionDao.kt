@@ -26,6 +26,7 @@ interface SessionDao {
 
     // Limit 1 is kinda just a safety measure, as it's always either gonna return
     // 1 value or 0 (null) if my implementation is actually done right
+    @Transaction
     @Query("SELECT * FROM workout_session WHERE endTimestamp IS NULL LIMIT 1")
     fun getActiveSessionWithSets(): Flow<SessionWithSets?>
 

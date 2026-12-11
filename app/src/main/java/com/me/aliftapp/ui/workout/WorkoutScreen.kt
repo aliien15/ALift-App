@@ -1,8 +1,7 @@
 package com.me.aliftapp.ui.workout
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -12,9 +11,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -30,6 +27,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.me.aliftapp.data.local.EquipmentType
+import com.me.aliftapp.data.local.MuscleGroup
 import com.me.aliftapp.data.local.preferences.AppSettings
 import com.me.aliftapp.data.repository.WorkoutRepository
 import com.me.aliftapp.util.TimeUtils
@@ -585,46 +584,224 @@ fun WorkoutScreen(
         if (isSearchingExercise) {
             val searchQuery by exerciseSearchViewModel.searchQuery.collectAsStateWithLifecycle()
             val exercises by exerciseSearchViewModel.exerciseList.collectAsStateWithLifecycle()
+            val filter by exerciseSearchViewModel.filter.collectAsStateWithLifecycle()
+            var isFilterExpanded by remember { mutableStateOf(false) }
+            val closeSheet = {
+                isSearchingExercise = false
+                exerciseSearchViewModel.updateSearchQuery("")
+                exerciseSearchViewModel.clearAllFilters()
+            }
 
             ModalBottomSheet(
-                onDismissRequest = {
-                    isSearchingExercise = false
-                    exerciseSearchViewModel.updateSearchQuery("")
-                },
+                onDismissRequest = closeSheet,
                 containerColor = MaterialTheme.colorScheme.surfaceVariant,
                 contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
-                    OutlinedTextField(
-                        value = searchQuery,
-                        onValueChange = exerciseSearchViewModel::updateSearchQuery,
-                        placeholder = { Text("Search exercises...") },
-                        leadingIcon = {
-                            Icon(imageVector = Icons.Default.Search, contentDescription = null)
-                        },
-                        trailingIcon = {
-                            if (searchQuery.isNotEmpty()) {
-                                IconButton(
-                                    onClick = { exerciseSearchViewModel.updateSearchQuery("") }
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Close,
-                                        contentDescription = "Clear search",
-                                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        OutlinedTextField(
+                            value = searchQuery,
+                            onValueChange = exerciseSearchViewModel::updateSearchQuery,
+                            placeholder = { Text("Search exercises...") },
+                            leadingIcon = {
+                                Icon(imageVector = Icons.Default.Search, contentDescription = null)
+                            },
+                            trailingIcon = {
+                                if (searchQuery.isNotEmpty()) {
+                                    IconButton(
+                                        onClick = { exerciseSearchViewModel.updateSearchQuery("") }
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Close,
+                                            contentDescription = "Clear search",
+                                        )
+                                    }
+                                }
+                            },
+                            singleLine = true,
+                            shape = RoundedCornerShape(12.dp),
+                            colors =
+                                OutlinedTextFieldDefaults.colors(
+                                    focusedContainerColor = MaterialTheme.colorScheme.background,
+                                    unfocusedContainerColor = MaterialTheme.colorScheme.background,
+                                    focusedBorderColor = MaterialTheme.colorScheme.primary,
+                                    unfocusedBorderColor = MaterialTheme.colorScheme.outline,
+                                ),
+                            modifier = Modifier.weight(1f),
+                        )
+
+                        BadgedBox(
+                            badge = {
+                                if (filter.activeFilterCount > 0) {
+                                    Badge(
+                                        containerColor = MaterialTheme.colorScheme.primary,
+                                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                                    ) {
+                                        Text(filter.activeFilterCount.toString())
+                                    }
                                 }
                             }
-                        },
-                        singleLine = true,
-                        shape = RoundedCornerShape(12.dp),
-                        colors =
-                            OutlinedTextFieldDefaults.colors(
-                                focusedContainerColor = MaterialTheme.colorScheme.background,
-                                unfocusedContainerColor = MaterialTheme.colorScheme.background,
-                                focusedBorderColor = MaterialTheme.colorScheme.primary,
-                                unfocusedBorderColor = MaterialTheme.colorScheme.outline,
-                            ),
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                    )
+                        ) {
+                            val isHighlighted = isFilterExpanded || filter.activeFilterCount > 0
+
+                            OutlinedIconToggleButton(
+                                checked = isFilterExpanded,
+                                onCheckedChange = { isFilterExpanded = it },
+                                modifier = Modifier.size(56.dp),
+                                shape = RoundedCornerShape(12.dp),
+                                border =
+                                    BorderStroke(
+                                        width = 1.dp,
+                                        color =
+                                            if (isHighlighted) {
+                                                MaterialTheme.colorScheme.primary
+                                            } else {
+                                                MaterialTheme.colorScheme.outline
+                                            },
+                                    ),
+                                colors =
+                                    IconButtonDefaults.outlinedIconToggleButtonColors(
+                                        containerColor = MaterialTheme.colorScheme.background,
+                                        contentColor = MaterialTheme.colorScheme.onBackground,
+                                        checkedContainerColor =
+                                            MaterialTheme.colorScheme.primaryContainer,
+                                        checkedContentColor =
+                                            MaterialTheme.colorScheme.onPrimaryContainer,
+                                    ),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Menu,
+                                    contentDescription = "Toggle filters",
+                                )
+                            }
+                        }
+                    }
+
+                    AnimatedVisibility(visible = isFilterExpanded) {
+                        Column(
+                            modifier =
+                                Modifier.heightIn(260.dp)
+                                    .verticalScroll(rememberScrollState())
+                                    .padding(16.dp)
+                        ) {
+                            // Equipment filters
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        text = "AVAILABLE EQUIPMENT",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onBackground,
+                                    )
+
+                                    if (filter.activeFilterCount > 0) {
+                                        Text(
+                                            text = "Clear all",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier =
+                                                Modifier.clickable {
+                                                    exerciseSearchViewModel.clearAllFilters()
+                                                },
+                                        )
+                                    }
+                                }
+
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(0.dp),
+                                ) {
+                                    for (equipment in EquipmentType.entries) {
+                                        val isSelected = equipment in filter.equipment
+
+                                        FilterChip(
+                                            selected = isSelected,
+                                            onClick = {
+                                                exerciseSearchViewModel.toggleEquipment(equipment)
+                                            },
+                                            label = { Text(equipment.displayName) },
+                                            colors =
+                                                FilterChipDefaults.filterChipColors(
+                                                    containerColor =
+                                                        MaterialTheme.colorScheme.background,
+                                                    labelColor =
+                                                        MaterialTheme.colorScheme.onBackground,
+                                                ),
+                                            leadingIcon =
+                                                if (isSelected) {
+                                                    {
+                                                        Icon(
+                                                            imageVector = Icons.Default.Check,
+                                                            contentDescription = null,
+                                                            modifier =
+                                                                Modifier.size(
+                                                                    FilterChipDefaults.IconSize
+                                                                ),
+                                                        )
+                                                    }
+                                                } else {
+                                                    null
+                                                },
+                                        )
+                                    }
+                                }
+                            }
+
+                            // Muscle filters
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        text = "MUSCLE GROUPS",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(0.dp),
+                                ) {
+                                    for (muscle in MuscleGroup.entries) {
+                                        val isSelected = muscle in filter.muscles
+
+                                        FilterChip(
+                                            selected = isSelected,
+                                            onClick = {
+                                                exerciseSearchViewModel.toggleMuscle(muscle)
+                                            },
+                                            label = { Text(muscle.displayName) },
+                                            leadingIcon =
+                                                if (isSelected) {
+                                                    {
+                                                        Icon(
+                                                            imageVector = Icons.Default.Check,
+                                                            contentDescription = null,
+                                                            modifier =
+                                                                Modifier.size(
+                                                                    FilterChipDefaults.IconSize
+                                                                ),
+                                                        )
+                                                    }
+                                                } else {
+                                                    null
+                                                },
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
 
                     LazyColumn(
                         modifier = Modifier.fillMaxWidth().weight(1f),
@@ -639,7 +816,7 @@ fun WorkoutScreen(
                                             activeSession.sessionId,
                                             item.exerciseName,
                                         )
-                                        isSearchingExercise = false
+                                        closeSheet()
                                     }
                                 },
                                 modifier = Modifier.fillMaxWidth(),
@@ -660,6 +837,12 @@ fun WorkoutScreen(
                                         text = item.exerciseName,
                                         style = MaterialTheme.typography.titleMedium,
                                         fontWeight = FontWeight.Medium,
+                                    )
+
+                                    Text(
+                                        text =
+                                            "${item.primaryMuscles.joinToString { it.displayName }} • ${item.equipment.joinToString { it.displayName }}",
+                                        style = MaterialTheme.typography.bodyMedium,
                                     )
                                 }
                             }

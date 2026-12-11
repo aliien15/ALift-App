@@ -30,6 +30,8 @@ private val LightColorScheme =
         surfaceTint =
             Color.Transparent, // Prevents Material 3 from adding a default purple shadow tint over
         // cards
+        primaryContainer = CompletedGreenLight,
+        secondaryContainer = CompletedGreenLight,
     )
 
 private val DarkColorScheme =
@@ -51,6 +53,8 @@ private val DarkColorScheme =
         surfaceTint =
             Color.Transparent, // Prevents Material 3 from adding a default purple shadow tint over
         // cards
+        primaryContainer = CompletedGreenDark,
+        secondaryContainer = CompletedGreenDark,
     )
 
 @Composable

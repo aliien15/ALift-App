@@ -53,6 +53,10 @@ class ALiftApp : Application() {
                     val secondaryMuscles =
                         exercise.getEnumSet("secondaryMuscles", MuscleGroup::valueOf)
 
+                    require(equipment.isNotEmpty() && primaryMuscles.isNotEmpty()) {
+                        "Each exercise must have at least 1 equipment and 1 muscle group"
+                    }
+
                     Exercise(
                         exerciseName = exerciseName,
                         equipment = equipment,
