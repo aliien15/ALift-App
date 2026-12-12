@@ -781,6 +781,13 @@ fun WorkoutScreen(
                                                 exerciseSearchViewModel.toggleMuscle(muscle)
                                             },
                                             label = { Text(muscle.displayName) },
+                                            colors =
+                                                FilterChipDefaults.filterChipColors(
+                                                    containerColor =
+                                                        MaterialTheme.colorScheme.background,
+                                                    labelColor =
+                                                        MaterialTheme.colorScheme.onBackground,
+                                                ),
                                             leadingIcon =
                                                 if (isSelected) {
                                                     {
