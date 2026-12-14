@@ -31,6 +31,7 @@ import com.me.aliftapp.data.local.EquipmentType
 import com.me.aliftapp.data.local.MuscleGroup
 import com.me.aliftapp.data.local.preferences.AppSettings
 import com.me.aliftapp.data.repository.WorkoutRepository
+import com.me.aliftapp.ui.components.ConfirmationDialog
 import com.me.aliftapp.util.TimeUtils
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.delay
@@ -49,6 +50,8 @@ fun WorkoutScreen(
     // Rest timer state
     val isRestTimerActive by workoutViewModel.isRestTimerActive.collectAsStateWithLifecycle()
     val restTimeRemaining by workoutViewModel.restTimeRemaining.collectAsStateWithLifecycle()
+
+    var activeConfirmation by remember { mutableStateOf<WorkoutConfirmation?>(null) }
 
     var isSearchingExercise by remember { mutableStateOf(false) }
 
@@ -508,14 +511,7 @@ fun WorkoutScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Button(
-                    onClick = {
-                        workout?.session?.let { activeSession ->
-                            workoutViewModel.discardSession(activeSession)
-                        }
-
-                        // TODO: confirmation menu
-                        onOpenMain()
-                    },
+                    onClick = { activeConfirmation = WorkoutConfirmation.DISCARD },
                     modifier = Modifier.size(48.dp),
                     shape = CircleShape,
                     contentPadding = PaddingValues(0.dp),
@@ -557,14 +553,7 @@ fun WorkoutScreen(
                 }
 
                 Button(
-                    onClick = {
-                        workout?.session?.let { activeSession ->
-                            workoutViewModel.finishSession(activeSession)
-                        }
-
-                        // TODO: Confirmation screen with workout finishing screen
-                        onOpenMain()
-                    },
+                    onClick = { activeConfirmation = WorkoutConfirmation.FINISH },
                     modifier = Modifier.size(48.dp),
                     shape = CircleShape,
                     contentPadding = PaddingValues(0.dp),
@@ -684,7 +673,7 @@ fun WorkoutScreen(
                     AnimatedVisibility(visible = isFilterExpanded) {
                         Column(
                             modifier =
-                                Modifier.heightIn(260.dp)
+                                Modifier.heightIn(max = 260.dp)
                                     .verticalScroll(rememberScrollState())
                                     .padding(16.dp)
                         ) {
@@ -858,5 +847,52 @@ fun WorkoutScreen(
                 }
             }
         }
+
+        // Confirmation dialogs
+        activeConfirmation?.let { confirmation ->
+            ConfirmationDialog(
+                title = confirmation.title,
+                description = confirmation.description,
+                confirmText = confirmation.confirmText,
+                onConfirm = {
+                    when (confirmation) {
+                        WorkoutConfirmation.DISCARD -> {
+                            workout?.session?.let { activeSession ->
+                                workoutViewModel.discardSession(activeSession)
+                            }
+                            onOpenMain()
+                        }
+                        WorkoutConfirmation.FINISH -> {
+                            workout?.session?.let { activeSession ->
+                                workoutViewModel.finishSession(activeSession)
+                            }
+                            onOpenMain()
+                        }
+                    }
+                },
+                onDismiss = { activeConfirmation = null },
+                isDestructive = confirmation.isDestructive,
+            )
+        }
     }
+}
+
+private enum class WorkoutConfirmation(
+    val title: String,
+    val description: String,
+    val confirmText: String,
+    val isDestructive: Boolean,
+) {
+    DISCARD(
+        title = "Discard workout?",
+        description = "Are you sure you want to discard this workout? This cannot be undone.",
+        confirmText = "Discard",
+        isDestructive = true,
+    ),
+    FINISH(
+        title = "Finish workout?",
+        description = "Finish and save your current workout.",
+        confirmText = "Finish",
+        isDestructive = false,
+    ),
 }
