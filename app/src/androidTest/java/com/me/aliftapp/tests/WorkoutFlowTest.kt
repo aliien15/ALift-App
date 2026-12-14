@@ -11,7 +11,9 @@ import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasSetTextAction
@@ -27,6 +29,7 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewModelScope
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
@@ -51,6 +54,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -136,7 +140,20 @@ class WorkoutFlowTest {
                 .fetchSemanticsNodes()
                 .isNotEmpty()
         }
-        compose.onNode(hasText("✓") and hasClickAction() and !hasText("reps")).performClick()
+        val finish = compose.onNode(hasText("✓") and hasClickAction() and !hasText("reps"))
+        val activeSession = checkNotNull(workout.workoutState.value).session
+        finish.performClick()
+        compose.onNodeWithText("Finish workout?").assertIsDisplayed()
+        compose.onNodeWithText("Finish and save your current workout.").assertIsDisplayed()
+        compose.onNodeWithText("Cancel").performClick()
+        compose.onNodeWithText("Finish workout?").assertDoesNotExist()
+        assertEquals(
+            activeSession,
+            runBlocking { workouts.getActiveSessionStream().first()?.session },
+        )
+
+        finish.performClick()
+        compose.onNodeWithText("Finish").performClick()
 
         compose.waitUntil(5_000) {
             main.userSessions.value == 1 &&
@@ -188,6 +205,13 @@ class WorkoutFlowTest {
         equipment.assertDoesNotExist()
         toggle.performClick()
         toggle.assertIsOn()
+        val filterPanel =
+            compose.onNode(
+                hasScrollAction() and hasAnyDescendant(hasText("AVAILABLE EQUIPMENT")),
+                useUnmergedTree = true,
+            )
+        val panelBounds = filterPanel.getUnclippedBoundsInRoot()
+        assertTrue(panelBounds.bottom - panelBounds.top < 261.dp)
         clear.assertDoesNotExist()
         equipment.assertIsNotSelected().performClick().assertIsSelected()
         badgeOne.assertExists()
@@ -299,7 +323,22 @@ class WorkoutFlowTest {
         compose.waitUntil(5_000) { workout.workoutState.value?.workoutSets?.isEmpty() == true }
         compose.onNodeWithText("reps").assertDoesNotExist()
 
-        compose.onNodeWithText("-").performClick()
+        val discard = compose.onNodeWithText("-")
+        val activeSession = checkNotNull(workout.workoutState.value).session
+        discard.performClick()
+        compose.onNodeWithText("Discard workout?").assertIsDisplayed()
+        compose
+            .onNodeWithText("Are you sure you want to discard this workout? This cannot be undone.")
+            .assertIsDisplayed()
+        compose.onNodeWithText("Cancel").performClick()
+        compose.onNodeWithText("Discard workout?").assertDoesNotExist()
+        assertEquals(
+            activeSession,
+            runBlocking { workouts.getActiveSessionStream().first()?.session },
+        )
+
+        discard.performClick()
+        compose.onNodeWithText("Discard").performClick()
         awaitText("Start Empty Workout")
         assertNull(runBlocking { workouts.getActiveSessionStream().first() })
         assertEquals(

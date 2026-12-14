@@ -2,6 +2,7 @@ package com.me.aliftapp.tests
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -9,6 +10,7 @@ import androidx.test.espresso.Espresso.pressBack
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.me.aliftapp.ui.components.ConfirmationDialog
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -33,8 +35,12 @@ class ConfirmationDialogTest {
 
         compose.onNodeWithText("Finish workout?").assertIsDisplayed()
         compose.onNodeWithText("Save this workout to your history.").assertIsDisplayed()
-        compose.onNodeWithText("Cancel").assertIsDisplayed()
-        compose.onNodeWithText("Confirm").performClick()
+        val cancel = compose.onNodeWithText("Cancel").assertIsDisplayed()
+        val confirm = compose.onNodeWithText("Confirm").assertIsDisplayed()
+        assertTrue(
+            cancel.getUnclippedBoundsInRoot().right <= confirm.getUnclippedBoundsInRoot().left
+        )
+        confirm.performClick()
 
         compose.runOnIdle { assertEquals(listOf("confirm", "dismiss"), events) }
     }
