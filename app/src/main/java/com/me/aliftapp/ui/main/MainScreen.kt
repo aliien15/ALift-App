@@ -9,6 +9,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -16,6 +18,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -394,7 +397,13 @@ fun WorkoutCalendar(
 ) {
     val today = remember { LocalDate.now() }
     val currentMonth = remember(today) { YearMonth.from(today) }
+    val isCurrentMonth = remember(currentMonth, today) { currentMonth == YearMonth.from(today) }
     val tileShape = remember { RoundedCornerShape(8.dp) }
+    val navButtonColors =
+        ButtonDefaults.buttonColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
 
     val weeks: List<List<Int?>> =
         remember(currentMonth, weekStartOnMonday) {
@@ -407,19 +416,17 @@ fun WorkoutCalendar(
             val remainder = cells.size % 7
             val trailingBlanks = if (remainder == 0) 0 else 7 - remainder
 
-            return@remember (cells + List(trailingBlanks) { null }).chunked(7)
+            (cells + List(trailingBlanks) { null }).chunked(7)
         }
 
     val monthTitle =
         remember(currentMonth) {
-            return@remember currentMonth.format(
-                DateTimeFormatter.ofPattern("MMMM yyyy", Locale.getDefault())
-            )
+            currentMonth.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.getDefault()))
         }
 
     val daysOfWeek =
         remember(weekStartOnMonday) {
-            return@remember if (weekStartOnMonday) {
+            if (weekStartOnMonday) {
                 listOf("M", "T", "W", "T", "F", "S", "S")
             } else {
                 listOf("S", "M", "T", "W", "T", "F", "S")
@@ -430,11 +437,48 @@ fun WorkoutCalendar(
         modifier = modifier.fillMaxWidth().padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Text(
-            text = monthTitle,
-            style = MaterialTheme.typography.titleSmall,
-            modifier = Modifier.padding(start = 4.dp, bottom = 4.dp),
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Button(
+                onClick = { /* TODO */ },
+                modifier = Modifier.size(32.dp),
+                shape = RoundedCornerShape(12.dp),
+                border = BorderStroke(width = 1.dp, color = MaterialTheme.colorScheme.outline),
+                colors = navButtonColors,
+                contentPadding = PaddingValues(0.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                    contentDescription = "Go to the previous month",
+                    modifier = Modifier.size(16.dp),
+                )
+            }
+
+            Text(
+                text = monthTitle,
+                style = MaterialTheme.typography.titleSmall,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.width(136.dp),
+            )
+
+            Button(
+                onClick = { /* TODO */ },
+                modifier = Modifier.size(32.dp),
+                shape = RoundedCornerShape(12.dp),
+                border = BorderStroke(width = 1.dp, color = MaterialTheme.colorScheme.outline),
+                colors = navButtonColors,
+                contentPadding = PaddingValues(0.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    contentDescription = "Go to the next month",
+                    modifier = Modifier.size(16.dp),
+                )
+            }
+        }
 
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -455,7 +499,7 @@ fun WorkoutCalendar(
                 for (day in week) {
                     if (day != null) {
                         val hasWorkout = day in workoutDays
-                        val isToday = day == today.dayOfMonth
+                        val isToday = isCurrentMonth && day == today.dayOfMonth
                         val backgroundColor =
                             if (hasWorkout) {
                                 MaterialTheme.colorScheme.tertiary
