@@ -44,6 +44,7 @@ class MainScreenViewModelTest {
             users.insertUser(user)
             val zone = ZoneId.systemDefault()
             val month = YearMonth.now(zone)
+            assertEquals(month, viewModel.displayedMonth.value)
             val firstDay = month.atDay(1).atStartOfDay(zone).toInstant().toEpochMilli()
             val lastDay = month.atEndOfMonth().atStartOfDay(zone).toInstant().toEpochMilli()
             val session =
@@ -58,12 +59,33 @@ class MainScreenViewModelTest {
             val active = session.copy(startTimestamp = lastDay, endTimestamp = null)
             val activeId = sessions.insertSession(active)
 
-            assertEquals(setOf(1), viewModel.thisMonthWorkoutDays.first { it.isNotEmpty() })
+            assertEquals(setOf(1), viewModel.displayedMonthWorkoutDays.first { it.isNotEmpty() })
             sessions.updateSession(active.copy(sessionId = activeId, endTimestamp = lastDay + 1000))
             assertEquals(
                 setOf(1, month.lengthOfMonth()),
-                viewModel.thisMonthWorkoutDays.first { it.size == 2 },
+                viewModel.displayedMonthWorkoutDays.first { it.size == 2 },
             )
+
+            val priorDay =
+                month.minusMonths(1).atDay(2).atStartOfDay(zone).toInstant().toEpochMilli()
+            sessions.insertSession(
+                session.copy(startTimestamp = priorDay, endTimestamp = priorDay + 1000)
+            )
+
+            viewModel.previousMonth()
+            assertEquals(month.minusMonths(1), viewModel.displayedMonth.value)
+            val previousDays = viewModel.displayedMonthWorkoutDays.first { 2 in it }
+            assertEquals(setOf(2), previousDays)
+
+            viewModel.nextMonth()
+            assertEquals(month, viewModel.displayedMonth.value)
+            assertEquals(
+                setOf(1, month.lengthOfMonth()),
+                viewModel.displayedMonthWorkoutDays.first { it.size == 2 },
+            )
+
+            viewModel.nextMonth()
+            assertEquals(month, viewModel.displayedMonth.value)
         } finally {
             viewModel.viewModelScope.cancel()
             settings.close()
