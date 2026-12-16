@@ -10,10 +10,15 @@ import com.me.aliftapp.data.repository.WorkoutRepository
 import java.time.Instant
 import java.time.YearMonth
 import java.time.ZoneId
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 class MainScreenViewModel(
@@ -82,28 +87,41 @@ class MainScreenViewModel(
             initialValue = AppSettings(),
         )
 
-    val thisMonthWorkoutDays: StateFlow<Set<Int>> = run {
-        val zone = ZoneId.systemDefault()
-        val currentMonth = YearMonth.now(zone)
+    private val _displayedMonth = MutableStateFlow(YearMonth.now())
+    val displayedMonth: StateFlow<YearMonth> = _displayedMonth.asStateFlow()
 
-        val startTimeStamp = currentMonth.atDay(1).atStartOfDay(zone).toInstant().toEpochMilli()
-        val endTimeStamp =
-            currentMonth.plusMonths(1).atDay(1).atStartOfDay(zone).toInstant().toEpochMilli()
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val displayedMonthWorkoutDays: StateFlow<Set<Int>> =
+        displayedMonth
+            .flatMapLatest { month ->
+                val zone = ZoneId.systemDefault()
+                val startTimeStamp = month.atDay(1).atStartOfDay(zone).toInstant().toEpochMilli()
+                val endTimeStamp =
+                    month.plusMonths(1).atDay(1).atStartOfDay(zone).toInstant().toEpochMilli()
 
-        return@run userRepository
-            .getSessionsInTimeInterval(startTimeStamp, endTimeStamp)
-            .map { sessions ->
-                sessions
-                    .map { session ->
-                        Instant.ofEpochMilli(session.startTimestamp).atZone(zone).dayOfMonth
-                    }
-                    .toSet()
+                userRepository.getSessionsInTimeInterval(startTimeStamp, endTimeStamp).map {
+                    sessions ->
+                    sessions
+                        .map { session ->
+                            Instant.ofEpochMilli(session.startTimestamp).atZone(zone).dayOfMonth
+                        }
+                        .toSet()
+                }
             }
             .stateIn(
                 scope = viewModelScope,
                 started = SharingStarted.WhileSubscribed(5000),
                 initialValue = emptySet(),
             )
+
+    fun previousMonth() {
+        _displayedMonth.update { it.minusMonths(1) }
+    }
+
+    fun nextMonth() {
+        _displayedMonth.update { month ->
+            if (month < YearMonth.now()) month.plusMonths(1) else month
+        }
     }
 
     fun startNewWorkout(name: String = WorkoutRepository.DEFAULT_WORKOUT_NAME) =

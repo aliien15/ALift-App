@@ -40,8 +40,9 @@ fun MainScreen(
 ) {
     val recentWorkouts by mainScreenViewModel.threeMostRecentWorkouts.collectAsStateWithLifecycle()
     val activeWorkout by mainScreenViewModel.activeWorkout.collectAsStateWithLifecycle()
-    val thisMonthWorkoutDays by
-        mainScreenViewModel.thisMonthWorkoutDays.collectAsStateWithLifecycle()
+    val displayedMonth by mainScreenViewModel.displayedMonth.collectAsStateWithLifecycle()
+    val displayedMonthWorkoutDays by
+        mainScreenViewModel.displayedMonthWorkoutDays.collectAsStateWithLifecycle()
 
     val userStreak by mainScreenViewModel.userStreak.collectAsStateWithLifecycle()
     val userSessions by mainScreenViewModel.userSessions.collectAsStateWithLifecycle()
@@ -290,7 +291,13 @@ fun MainScreen(
                                     contentColor = MaterialTheme.colorScheme.onBackground,
                                 ),
                         ) {
-                            WorkoutCalendar(thisMonthWorkoutDays, settings.weekStartOnMonday)
+                            WorkoutCalendar(
+                                displayedMonth = displayedMonth,
+                                workoutDays = displayedMonthWorkoutDays,
+                                weekStartOnMonday = settings.weekStartOnMonday,
+                                onPreviousMonth = mainScreenViewModel::previousMonth,
+                                onNextMonth = mainScreenViewModel::nextMonth,
+                            )
                         }
                     }
                 }
@@ -391,27 +398,31 @@ fun MainScreen(
 
 @Composable
 fun WorkoutCalendar(
+    displayedMonth: YearMonth,
     workoutDays: Set<Int>,
     weekStartOnMonday: Boolean,
+    onPreviousMonth: () -> Unit,
+    onNextMonth: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val today = remember { LocalDate.now() }
-    val currentMonth = remember(today) { YearMonth.from(today) }
-    val isCurrentMonth = remember(currentMonth, today) { currentMonth == YearMonth.from(today) }
+    val isCurrentMonth = remember(displayedMonth, today) { displayedMonth == YearMonth.from(today) }
     val tileShape = remember { RoundedCornerShape(8.dp) }
     val navButtonColors =
         ButtonDefaults.buttonColors(
             containerColor = MaterialTheme.colorScheme.surfaceVariant,
             contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
+            disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f),
         )
 
     val weeks: List<List<Int?>> =
-        remember(currentMonth, weekStartOnMonday) {
-            val firstDayValue = currentMonth.atDay(1).dayOfWeek.value
+        remember(displayedMonth, weekStartOnMonday) {
+            val firstDayValue = displayedMonth.atDay(1).dayOfWeek.value
             val leadingBlanks = if (weekStartOnMonday) firstDayValue - 1 else firstDayValue % 7
 
             val cells: List<Int?> =
-                List(leadingBlanks) { null } + (1..currentMonth.lengthOfMonth()).toList()
+                List(leadingBlanks) { null } + (1..displayedMonth.lengthOfMonth()).toList()
 
             val remainder = cells.size % 7
             val trailingBlanks = if (remainder == 0) 0 else 7 - remainder
@@ -420,8 +431,8 @@ fun WorkoutCalendar(
         }
 
     val monthTitle =
-        remember(currentMonth) {
-            currentMonth.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.getDefault()))
+        remember(displayedMonth) {
+            displayedMonth.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.getDefault()))
         }
 
     val daysOfWeek =
@@ -443,7 +454,7 @@ fun WorkoutCalendar(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Button(
-                onClick = { /* TODO */ },
+                onClick = onPreviousMonth,
                 modifier = Modifier.size(32.dp),
                 shape = RoundedCornerShape(12.dp),
                 border = BorderStroke(width = 1.dp, color = MaterialTheme.colorScheme.outline),
@@ -465,10 +476,18 @@ fun WorkoutCalendar(
             )
 
             Button(
-                onClick = { /* TODO */ },
+                onClick = onNextMonth,
+                enabled = !isCurrentMonth,
                 modifier = Modifier.size(32.dp),
                 shape = RoundedCornerShape(12.dp),
-                border = BorderStroke(width = 1.dp, color = MaterialTheme.colorScheme.outline),
+                border =
+                    BorderStroke(
+                        width = 1.dp,
+                        color =
+                            MaterialTheme.colorScheme.outline.copy(
+                                alpha = if (!isCurrentMonth) 1f else 0.4f
+                            ),
+                    ),
                 colors = navButtonColors,
                 contentPadding = PaddingValues(0.dp),
             ) {
