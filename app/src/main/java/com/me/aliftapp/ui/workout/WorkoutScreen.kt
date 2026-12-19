@@ -475,6 +475,22 @@ fun WorkoutScreen(
                                 }
                             }
                         }
+
+                        Button(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                            onClick = {
+                                workout?.session?.let { activeSession ->
+                                    workoutViewModel.addSetToSession(
+                                        activeSession.sessionId,
+                                        exerciseName,
+                                    )
+                                }
+                            },
+                        ) {
+                            Text(text = "+ Add Set", style = MaterialTheme.typography.labelLarge)
+                        }
                     }
                 }
             }
