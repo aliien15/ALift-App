@@ -374,6 +374,35 @@ class WorkoutFlowTest {
     }
 
     @Test
+    fun addSetAppendsToTheSelectedExerciseInTheActiveWorkout() {
+        val sessionId = runBlocking {
+            val id = workouts.startNewSession("Strength day")
+            workouts.addSetToSession(id, "Bench Press")
+            workouts.addSetToSession(id, "Squat")
+            id
+        }
+        val session = database.sessionDao().getSessionWithSets(sessionId)
+        val originalSets = runBlocking { session.first().workoutSets }
+        val originalSquat = originalSets.single { it.exerciseName == "Squat" }
+
+        showScreens(openWorkout = true)
+        awaitText("Squat")
+        val addSetButtons = compose.onAllNodes(hasText("+ Add Set") and hasClickAction())
+        addSetButtons.assertCountEquals(2)
+        addSetButtons[1].performScrollTo().assertIsDisplayed().performClick()
+
+        compose.waitUntil(5_000) { workout.workoutState.value?.workoutSets?.size == 3 }
+        val savedSets = runBlocking { session.first().workoutSets }
+        val addedSet = (savedSets - originalSets.toSet()).single()
+        assertEquals(
+            originalSquat.copy(setId = addedSet.setId, setOrder = originalSquat.setOrder + 1),
+            addedSet,
+        )
+        assertEquals(originalSets.toSet(), (savedSets - addedSet).toSet())
+        compose.onAllNodes(setRow).assertCountEquals(3)
+    }
+
+    @Test
     fun editingSetWeightAndRepsValidatesInputAndPersistsChanges() {
         val sessionId = runBlocking {
             val id = workouts.startNewSession("Push day")
