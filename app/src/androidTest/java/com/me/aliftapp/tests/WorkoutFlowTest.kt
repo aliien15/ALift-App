@@ -1,9 +1,12 @@
 package com.me.aliftapp.tests
 
+import android.view.View
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
@@ -55,6 +58,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -395,6 +399,40 @@ class WorkoutFlowTest {
             emptyList<Any>(),
             runBlocking { workouts.getThreeMostRecentSessions().first() },
         )
+    }
+
+    @Test
+    fun workoutKeepsScreenAwakeOnlyWhileEnabledAndOnScreen() {
+        var showingWorkout by mutableStateOf(true)
+        lateinit var hostView: View
+        compose.setContent {
+            val view = LocalView.current
+            SideEffect { hostView = view }
+            MaterialTheme {
+                if (showingWorkout) {
+                    WorkoutScreen(workout, search, onOpenSettings = {}, onOpenMain = {})
+                }
+            }
+        }
+
+        compose.waitUntil(5_000) { workout.settingsState.value?.keepScreenAwake == false }
+        compose.runOnIdle { assertFalse(hostView.keepScreenOn) }
+
+        runBlocking { settings.store.setKeepScreenAwake(true) }
+        compose.waitUntil(5_000) { workout.settingsState.value?.keepScreenAwake == true }
+        compose.runOnIdle { assertTrue(hostView.keepScreenOn) }
+
+        runBlocking { settings.store.setKeepScreenAwake(false) }
+        compose.waitUntil(5_000) { workout.settingsState.value?.keepScreenAwake == false }
+        compose.runOnIdle { assertFalse(hostView.keepScreenOn) }
+
+        runBlocking { settings.store.setKeepScreenAwake(true) }
+        compose.waitUntil(5_000) { workout.settingsState.value?.keepScreenAwake == true }
+        compose.runOnIdle {
+            assertTrue(hostView.keepScreenOn)
+            showingWorkout = false
+        }
+        compose.runOnIdle { assertFalse(hostView.keepScreenOn) }
     }
 
     @Test
