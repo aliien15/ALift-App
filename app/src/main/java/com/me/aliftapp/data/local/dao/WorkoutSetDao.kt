@@ -33,4 +33,29 @@ interface WorkoutSetDao {
         "SELECT * FROM workout_session WHERE endTimestamp IS NOT NULL ORDER BY endTimestamp DESC LIMIT 3"
     )
     fun getThreeMostRecentSessions(): Flow<List<SessionWithSets>>
+
+    @Transaction
+    suspend fun swapExercise(sessionId: Long, oldExerciseName: String, newExerciseName: String) {
+        if (oldExerciseName == newExerciseName) {
+            return
+        }
+
+        if (getExistingExerciseOrder(sessionId, newExerciseName) != null) {
+            return
+        }
+
+        getExistingExerciseOrder(sessionId, oldExerciseName)?.let { exerciseOrder ->
+            deleteExerciseForSession(sessionId, oldExerciseName)
+            insertWorkoutSet(
+                WorkoutSet(
+                    exerciseName = newExerciseName,
+                    sessionId = sessionId,
+                    exerciseOrder = exerciseOrder,
+                    setOrder = 1,
+                    weight = 0.0,
+                    reps = 0,
+                )
+            )
+        }
+    }
 }

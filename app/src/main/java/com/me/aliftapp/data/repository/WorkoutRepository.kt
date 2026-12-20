@@ -10,6 +10,7 @@ import com.me.aliftapp.data.local.dao.WorkoutSetDao
 import kotlin.uuid.Uuid
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.flow.map
 
 class WorkoutRepository(
     private val sessionDao: SessionDao,
@@ -21,7 +22,18 @@ class WorkoutRepository(
     }
 
     fun getActiveSessionStream(): Flow<SessionWithSets?> {
-        return sessionDao.getActiveSessionWithSets()
+        return sessionDao.getActiveSessionWithSets().map { sessionWithSets ->
+            sessionWithSets?.copy(
+                workoutSets =
+                    sessionWithSets.workoutSets.sortedWith(
+                        compareBy(
+                            WorkoutSet::exerciseOrder,
+                            WorkoutSet::setOrder,
+                            WorkoutSet::setId,
+                        )
+                    )
+            )
+        }
     }
 
     suspend fun startNewSession(name: String): Long {
@@ -87,4 +99,8 @@ class WorkoutRepository(
 
     fun getThreeMostRecentSessions(): Flow<List<SessionWithSets>> =
         workoutSetDao.getThreeMostRecentSessions()
+
+    suspend fun swapExercise(sessionId: Long, oldExerciseName: String, newExerciseName: String) {
+        workoutSetDao.swapExercise(sessionId, oldExerciseName, newExerciseName)
+    }
 }

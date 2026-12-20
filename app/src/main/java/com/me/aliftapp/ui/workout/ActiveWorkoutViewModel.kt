@@ -99,4 +99,10 @@ class ActiveWorkoutViewModel(
     fun updateSession(session: Session) {
         viewModelScope.launch { workoutRepository.updateSession(session) }
     }
+
+    fun swapExercise(sessionId: Long, oldExerciseName: String, newExerciseName: String) {
+        viewModelScope.launch {
+            workoutRepository.swapExercise(sessionId, oldExerciseName, newExerciseName)
+        }
+    }
 }
