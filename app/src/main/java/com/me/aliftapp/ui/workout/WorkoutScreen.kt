@@ -19,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -69,6 +70,14 @@ fun WorkoutScreen(
             delay(1.seconds)
             currentTime = System.currentTimeMillis()
         } while (true)
+    }
+
+    val view = LocalView.current
+    val keepScreenAwake = settings?.keepScreenAwake ?: AppSettings.DEFAULT_KEEP_SCREEN_AWAKE
+    DisposableEffect(view, keepScreenAwake) {
+        view.keepScreenOn = keepScreenAwake
+
+        onDispose { view.keepScreenOn = false }
     }
 
     Column(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
