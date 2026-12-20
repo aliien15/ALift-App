@@ -16,6 +16,7 @@ import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -268,6 +269,52 @@ class WorkoutFlowTest {
         compose.waitUntil(5_000) {
             workout.workoutState.value?.workoutSets?.singleOrNull()?.exerciseName == "Dumbbell Fly"
         }
+
+        addExercise.performClick()
+        val inPicker = hasAnyAncestor(isDialog())
+        compose.onNode(hasText("Search exercise...") and inPicker).assertIsDisplayed()
+        awaitText("Dumbbell Curl")
+        compose.onNode(hasText("Dumbbell Fly") and inPicker).assertDoesNotExist()
+    }
+
+    @Test
+    fun exerciseMenuSwapsThenDeletesOnlyTheSelectedExercise() {
+        runBlocking {
+            database.exerciseDao().insertExercise(exerciseFixture("Deadlift"))
+            val id = workouts.startNewSession("Strength day")
+            workouts.addSetToSession(id, "Bench Press")
+            workouts.addSetToSession(id, "Squat")
+            workouts.addSetToSession(id, "Bench Press")
+        }
+
+        showScreens(openWorkout = true)
+        awaitText("Squat")
+        val menus =
+            compose.onAllNodes(hasClickAction() and hasContentDescription("Show more options"))
+        menus[0].performClick()
+        compose.onNodeWithText("Swap Exercise").performClick()
+        val inPicker = hasAnyAncestor(isDialog())
+        compose.onNode(hasText("Swap Bench Press...") and inPicker).assertIsDisplayed()
+        val replacement = compose.onNode(hasText("Deadlift") and inPicker)
+        awaitText("Deadlift")
+        compose.onNode(hasText("Bench Press") and inPicker).assertDoesNotExist()
+        compose.onNode(hasText("Squat") and inPicker).assertDoesNotExist()
+        replacement.performClick()
+
+        compose.waitUntil(5_000) {
+            workout.workoutState.value?.workoutSets?.map { it.exerciseName } ==
+                listOf("Deadlift", "Squat")
+        }
+        compose.onNodeWithText("Bench Press").assertDoesNotExist()
+        compose.onNodeWithText("Deadlift").assertIsDisplayed()
+
+        menus[0].performClick()
+        compose.onNodeWithText("Delete Exercise").performClick()
+        compose.waitUntil(5_000) {
+            workout.workoutState.value?.workoutSets?.singleOrNull()?.exerciseName == "Squat"
+        }
+        compose.onNodeWithText("Deadlift").assertDoesNotExist()
+        compose.onNodeWithText("Squat").assertIsDisplayed()
     }
 
     @Test
