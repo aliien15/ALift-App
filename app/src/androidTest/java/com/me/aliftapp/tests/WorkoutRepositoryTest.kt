@@ -109,6 +109,66 @@ class WorkoutRepositoryTest {
     }
 
     @Test
+    fun activeSessionSortsByExerciseOrderThenSetOrderThenId() = runTest {
+        val sessionId = startSession()
+        repository.addSetToSession(sessionId, "Bench Press")
+        repository.addSetToSession(sessionId, "Overhead Press")
+        repository.addSetToSession(sessionId, "Bench Press")
+        val sets = database.sessionDao().getSessionWithSets(sessionId).first().workoutSets
+        val firstBench = sets.single { it.exerciseName == "Bench Press" && it.setOrder == 1 }
+        val secondBench = sets.single { it.exerciseName == "Bench Press" && it.setOrder == 2 }
+        val overhead = sets.single { it.exerciseName == "Overhead Press" }
+        repository.updateSet(firstBench.copy(setOrder = 2))
+        database.workoutSetDao().insertWorkoutSet(secondBench.copy(setId = 0, setOrder = 1))
+
+        val ordered = checkNotNull(repository.getActiveSessionStream().first()).workoutSets
+        assertEquals(4, ordered.size)
+        assertEquals(secondBench.copy(setId = ordered.first().setId, setOrder = 1), ordered.first())
+        assertEquals(listOf(firstBench.copy(setOrder = 2), secondBench, overhead), ordered.drop(1))
+    }
+
+    @Test
+    fun swapReplacesAllOldSetsWithOneBlankSetInTheSamePosition() = runTest {
+        val sessionId = startSession()
+        database.exerciseDao().insertExercise(exerciseFixture("Squat"))
+        repository.addSetToSession(sessionId, "Bench Press")
+        repository.addSetToSession(sessionId, "Overhead Press")
+        repository.addSetToSession(sessionId, "Bench Press")
+        val initial = checkNotNull(repository.getActiveSessionStream().first()).workoutSets
+        val first = initial.first()
+        repository.updateSet(first.copy(weight = 60.0, reps = 8, isCompleted = true))
+
+        repository.swapExercise(sessionId, "Bench Press", "Squat")
+
+        val updated = checkNotNull(repository.getActiveSessionStream().first()).workoutSets
+        assertEquals(2, updated.size)
+        assertEquals(
+            first.copy(setId = updated.first().setId, exerciseName = "Squat"),
+            updated.first(),
+        )
+        assertEquals(initial.last(), updated.last())
+    }
+
+    @Test
+    fun swapIgnoresSameExerciseExistingReplacementAndMissingSource() = runTest {
+        val sessionId = startSession()
+        database.exerciseDao().insertExercise(exerciseFixture("Squat"))
+        repository.addSetToSession(sessionId, "Bench Press")
+        repository.addSetToSession(sessionId, "Overhead Press")
+        val initial = repository.getActiveSessionStream().first()
+
+        for ((source, replacement) in
+            listOf(
+                "Bench Press" to "Bench Press",
+                "Bench Press" to "Overhead Press",
+                "Missing" to "Squat",
+            )) {
+            repository.swapExercise(sessionId, source, replacement)
+            assertEquals(initial, repository.getActiveSessionStream().first())
+        }
+    }
+
+    @Test
     fun newSessionStartsItsOwnSetAndExerciseOrdering() = runTest {
         val firstId = startSession()
         repository.addSetToSession(firstId, "Bench Press")

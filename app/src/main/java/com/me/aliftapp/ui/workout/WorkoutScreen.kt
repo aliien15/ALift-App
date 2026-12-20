@@ -32,6 +32,8 @@ import com.me.aliftapp.data.local.MuscleGroup
 import com.me.aliftapp.data.local.preferences.AppSettings
 import com.me.aliftapp.data.repository.WorkoutRepository
 import com.me.aliftapp.ui.components.ConfirmationDialog
+import com.me.aliftapp.ui.components.OverflowMenu
+import com.me.aliftapp.ui.components.OverflowMenuItem
 import com.me.aliftapp.util.TimeUtils
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.delay
@@ -53,7 +55,7 @@ fun WorkoutScreen(
 
     var activeConfirmation by remember { mutableStateOf<WorkoutConfirmation?>(null) }
 
-    var isSearchingExercise by remember { mutableStateOf(false) }
+    var pickerMode by remember { mutableStateOf<ExercisePickerMode?>(null) }
 
     var currentTime by remember { mutableLongStateOf(System.currentTimeMillis()) }
 
@@ -185,26 +187,34 @@ fun WorkoutScreen(
                                 text = exerciseName,
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(start = 4.dp, bottom = 4.dp),
+                                modifier = Modifier.padding(start = 4.dp).weight(1f),
                             )
 
-                            Button(
-                                modifier = Modifier.padding(end = 4.dp, bottom = 4.dp),
-                                onClick = {
-                                    workout?.session?.let { activeSession ->
-                                        workoutViewModel.removeExerciseFromSession(
-                                            activeSession.sessionId,
-                                            exerciseName,
-                                        )
-                                    }
-                                },
-                            ) {
-                                Text(
-                                    text = "-",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold,
-                                )
-                            }
+                            OverflowMenu(
+                                items =
+                                    listOf(
+                                        OverflowMenuItem(
+                                            "Swap Exercise",
+                                            onClick = {
+                                                pickerMode = ExercisePickerMode.Swap(exerciseName)
+                                            },
+                                            icon = Icons.Default.Edit,
+                                        ),
+                                        OverflowMenuItem(
+                                            "Delete Exercise",
+                                            onClick = {
+                                                workout?.session?.let { activeSession ->
+                                                    workoutViewModel.removeExerciseFromSession(
+                                                        activeSession.sessionId,
+                                                        exerciseName,
+                                                    )
+                                                }
+                                            },
+                                            icon = Icons.Default.Delete,
+                                            isDestructive = true,
+                                        ),
+                                    )
+                            )
                         }
 
                         workoutSets.forEachIndexed { index, workoutSet ->
@@ -498,7 +508,7 @@ fun WorkoutScreen(
             // New add exercise button
             item(key = "add_exercise_button") {
                 OutlinedButton(
-                    onClick = { isSearchingExercise = true },
+                    onClick = { pickerMode = ExercisePickerMode.Add },
                     modifier = Modifier.fillMaxWidth(),
                     colors =
                         ButtonDefaults.buttonColors(
@@ -586,13 +596,18 @@ fun WorkoutScreen(
         }
 
         // Exercise search sub-menu
-        if (isSearchingExercise) {
+        pickerMode?.let { mode ->
             val searchQuery by exerciseSearchViewModel.searchQuery.collectAsStateWithLifecycle()
             val exercises by exerciseSearchViewModel.exerciseList.collectAsStateWithLifecycle()
+            val filteredExercises =
+                remember(exercises, groupedExercises) {
+                    val workoutExercisesNames = groupedExercises.mapTo(HashSet()) { it.key }
+                    exercises.filter { exercise -> exercise.exerciseName !in workoutExercisesNames }
+                }
             val filter by exerciseSearchViewModel.filter.collectAsStateWithLifecycle()
             var isFilterExpanded by remember { mutableStateOf(false) }
             val closeSheet = {
-                isSearchingExercise = false
+                pickerMode = null
                 exerciseSearchViewModel.updateSearchQuery("")
                 exerciseSearchViewModel.clearAllFilters()
             }
@@ -608,10 +623,16 @@ fun WorkoutScreen(
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
+                        val searchText =
+                            when (mode) {
+                                ExercisePickerMode.Add -> "Search exercise..."
+                                is ExercisePickerMode.Swap -> "Swap ${mode.currentExercise}..."
+                            }
+
                         OutlinedTextField(
                             value = searchQuery,
                             onValueChange = exerciseSearchViewModel::updateSearchQuery,
-                            placeholder = { Text("Search exercises...") },
+                            placeholder = { Text(searchText) },
                             leadingIcon = {
                                 Icon(imageVector = Icons.Default.Search, contentDescription = null)
                             },
@@ -820,14 +841,26 @@ fun WorkoutScreen(
                         contentPadding = PaddingValues(16.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        items(items = exercises, key = { it.exerciseName }) { item ->
+                        items(items = filteredExercises, key = { it.exerciseName }) { item ->
                             OutlinedCard(
                                 onClick = {
                                     workout?.session?.let { activeSession ->
-                                        workoutViewModel.addSetToSession(
-                                            activeSession.sessionId,
-                                            item.exerciseName,
-                                        )
+                                        when (mode) {
+                                            ExercisePickerMode.Add -> {
+                                                workoutViewModel.addSetToSession(
+                                                    activeSession.sessionId,
+                                                    item.exerciseName,
+                                                )
+                                            }
+                                            is ExercisePickerMode.Swap -> {
+                                                workoutViewModel.swapExercise(
+                                                    activeSession.sessionId,
+                                                    mode.currentExercise,
+                                                    item.exerciseName,
+                                                )
+                                            }
+                                        }
+
                                         closeSheet()
                                     }
                                 },
@@ -911,4 +944,10 @@ private enum class WorkoutConfirmation(
         confirmText = "Finish",
         isDestructive = false,
     ),
+}
+
+private sealed interface ExercisePickerMode {
+    data object Add : ExercisePickerMode
+
+    data class Swap(val currentExercise: String) : ExercisePickerMode
 }
