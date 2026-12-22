@@ -15,12 +15,15 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 class ActiveWorkoutViewModel(
     private val workoutRepository: WorkoutRepository,
     private val settingsStore: AppSettingsStore,
+    private val onRestTimeFinished: () -> Unit =
+        {}, // {} defaultly passed as dummy argument for tests
 ) : ViewModel() {
     val workoutState: StateFlow<SessionWithSets?> =
         workoutRepository
@@ -48,7 +51,11 @@ class ActiveWorkoutViewModel(
     private var restTimerJob: Job? = null
 
     fun startRestTimer(seconds: Int) {
-        restTimerJob?.cancel() // Cancel any existing countdown if they tap another set quickly
+        stopRestTimer() // Cancel any existing countdown if they tap another set quickly
+
+        if (seconds <= 0) {
+            return
+        }
 
         _restTimeRemaining.value = seconds
         _isRestTimerActive.value = true
@@ -60,7 +67,10 @@ class ActiveWorkoutViewModel(
                     _restTimeRemaining.value -= 1
                 }
                 _isRestTimerActive.value = false
-                // TODO: Add vibration logic here later
+
+                if (settingsStore.settingsFlow.first().vibrateOnceRestIsOver) {
+                    onRestTimeFinished()
+                }
             }
     }
 
@@ -89,10 +99,14 @@ class ActiveWorkoutViewModel(
     }
 
     fun finishSession(session: Session) {
+        // Timer stopped to avoid phone vibrations once a "ghost" rest timer ends
+        stopRestTimer()
         viewModelScope.launch { workoutRepository.finishSession(session) }
     }
 
     fun discardSession(session: Session) {
+        // Timer stopped to avoid phone vibrations once a "ghost" rest timer ends
+        stopRestTimer()
         viewModelScope.launch { workoutRepository.discardSession(session) }
     }
 

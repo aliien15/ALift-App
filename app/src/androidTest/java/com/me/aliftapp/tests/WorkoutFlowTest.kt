@@ -1,9 +1,12 @@
 package com.me.aliftapp.tests
 
+import android.view.View
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
@@ -41,6 +44,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.me.aliftapp.data.local.AppDatabase
 import com.me.aliftapp.data.local.EquipmentType
 import com.me.aliftapp.data.local.MuscleGroup
+import com.me.aliftapp.data.local.preferences.WeightUnit
 import com.me.aliftapp.data.repository.ExerciseRepository
 import com.me.aliftapp.data.repository.UserRepository
 import com.me.aliftapp.data.repository.WorkoutRepository
@@ -55,6 +59,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -73,6 +78,7 @@ class WorkoutFlowTest {
     private lateinit var workouts: WorkoutRepository
     private lateinit var main: MainScreenViewModel
     private lateinit var workout: ActiveWorkoutViewModel
+    private var restCompletionCount = 0
     private lateinit var search: ExerciseSearchViewModel
 
     @Before
@@ -88,7 +94,7 @@ class WorkoutFlowTest {
             WorkoutRepository(database.sessionDao(), database.workoutSetDao(), database.userDao())
         val users = UserRepository(database.userDao(), database.sessionDao())
         main = MainScreenViewModel(workouts, users, settings.store)
-        workout = ActiveWorkoutViewModel(workouts, settings.store)
+        workout = ActiveWorkoutViewModel(workouts, settings.store) { restCompletionCount++ }
         search = ExerciseSearchViewModel(ExerciseRepository(database.exerciseDao()))
         runBlocking {
             database
@@ -398,6 +404,70 @@ class WorkoutFlowTest {
     }
 
     @Test
+    fun workoutKeepsScreenAwakeOnlyWhileEnabledAndOnScreen() {
+        var showingWorkout by mutableStateOf(true)
+        lateinit var hostView: View
+        compose.setContent {
+            val view = LocalView.current
+            SideEffect { hostView = view }
+            MaterialTheme {
+                if (showingWorkout) {
+                    WorkoutScreen(workout, search, onOpenSettings = {}, onOpenMain = {})
+                }
+            }
+        }
+
+        compose.waitUntil(5_000) { workout.settingsState.value?.keepScreenAwake == false }
+        compose.runOnIdle { assertFalse(hostView.keepScreenOn) }
+
+        runBlocking { settings.store.setKeepScreenAwake(true) }
+        compose.waitUntil(5_000) { workout.settingsState.value?.keepScreenAwake == true }
+        compose.runOnIdle { assertTrue(hostView.keepScreenOn) }
+
+        runBlocking { settings.store.setKeepScreenAwake(false) }
+        compose.waitUntil(5_000) { workout.settingsState.value?.keepScreenAwake == false }
+        compose.runOnIdle { assertFalse(hostView.keepScreenOn) }
+
+        runBlocking { settings.store.setKeepScreenAwake(true) }
+        compose.waitUntil(5_000) { workout.settingsState.value?.keepScreenAwake == true }
+        compose.runOnIdle {
+            assertTrue(hostView.keepScreenOn)
+            showingWorkout = false
+        }
+        compose.runOnIdle { assertFalse(hostView.keepScreenOn) }
+    }
+
+    @Test
+    fun completingASetWithZeroRestDoesNotStartATimerOrRequestVibration() {
+        runBlocking {
+            settings.store.setRestTimer(0)
+            settings.store.setAutoStartRestTimer(true)
+            settings.store.setVibrateOnceRestIsOver(true)
+            val id = workouts.startNewSession("Push day")
+            workouts.addSetToSession(id, "Bench Press")
+        }
+
+        showScreens(openWorkout = true)
+        compose.waitUntil(5_000) {
+            workout.settingsState.value?.let {
+                it.restTimerSeconds == 0 && it.autoStartRestTimer && it.vibrateOnceRestIsOver
+            } == true
+        }
+        awaitText("reps")
+        compose.onNode(setRow).performClick()
+        compose.waitUntil(5_000) {
+            workout.workoutState.value?.workoutSets?.singleOrNull()?.isCompleted == true
+        }
+
+        compose.onNode(hasText("Rest ", substring = true)).assertDoesNotExist()
+        compose.runOnIdle {
+            assertFalse(workout.isRestTimerActive.value)
+            assertEquals(0, workout.restTimeRemaining.value)
+            assertEquals(0, restCompletionCount)
+        }
+    }
+
+    @Test
     fun togglingASetWithAutomaticRestDisabledDoesNotStartTheTimer() {
         runBlocking {
             settings.store.setAutoStartRestTimer(false)
@@ -497,6 +567,45 @@ class WorkoutFlowTest {
         awaitSetValues(weight = 0.0, reps = 0)
 
         compose.onAllNodes(hasText("---"), useUnmergedTree = true).assertCountEquals(2)
+    }
+
+    @Test
+    fun switchingUnitsConvertsTheDisplayAndPoundEditsPersistAsKilograms() {
+        val sessionId = runBlocking {
+            settings.store.setWeightUnit(WeightUnit.KG)
+            val id = workouts.startNewSession("Push day")
+            workouts.addSetToSession(id, "Bench Press")
+            val set = database.sessionDao().getSessionWithSets(id).first().workoutSets.single()
+            workouts.updateSet(set.copy(weight = 20.0, reps = 8))
+            id
+        }
+        val session = database.sessionDao().getSessionWithSets(sessionId)
+        showScreens(openWorkout = true)
+        awaitText("kg")
+        val weight = compose.onAllNodes(hasSetTextAction(), useUnmergedTree = true)[1]
+        weight.assertTextEquals("20")
+
+        runBlocking { settings.store.setWeightUnit(WeightUnit.LBS) }
+        awaitText("lb")
+        compose.onNodeWithText("kg").assertDoesNotExist()
+        weight.assertTextEquals("44.1")
+        assertEquals(20.0, runBlocking { session.first().workoutSets.single().weight }, 0.0)
+
+        weight.performTextReplacement("100,5")
+        weight.assertTextEquals("100.5")
+        compose.waitUntil(5_000) {
+            val set = workout.workoutState.value?.workoutSets?.singleOrNull()
+            set != null && kotlin.math.abs(set.weight - 45.586033185) < 1e-9
+        }
+        val saved = runBlocking { session.first().workoutSets.single() }
+        assertEquals(45.586033185, saved.weight, 1e-9)
+        assertEquals(8, saved.reps)
+
+        runBlocking { settings.store.setWeightUnit(WeightUnit.KG) }
+        awaitText("kg")
+        compose.onNodeWithText("lb").assertDoesNotExist()
+        weight.assertTextEquals("45.6")
+        assertEquals(saved, runBlocking { session.first().workoutSets.single() })
     }
 
     private val setRow = hasClickAction() and hasText("kg") and hasText("reps")

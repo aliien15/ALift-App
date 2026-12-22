@@ -19,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -69,6 +70,16 @@ fun WorkoutScreen(
             delay(1.seconds)
             currentTime = System.currentTimeMillis()
         } while (true)
+    }
+
+    val weightUnit = settings?.weightUnit ?: AppSettings.DEFAULT_WEIGHT_UNIT
+
+    val view = LocalView.current
+    val keepScreenAwake = settings?.keepScreenAwake ?: AppSettings.DEFAULT_KEEP_SCREEN_AWAKE
+    DisposableEffect(view, keepScreenAwake) {
+        view.keepScreenOn = keepScreenAwake
+
+        onDispose { view.keepScreenOn = false }
     }
 
     Column(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
@@ -300,17 +311,11 @@ fun WorkoutScreen(
                                                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                                             ) {
                                                 var setWeight by
-                                                    remember(workoutSet.setId) {
+                                                    remember(workoutSet.setId, weightUnit) {
                                                         mutableStateOf(
-                                                            when {
-                                                                workoutSet.weight == 0.0 -> ""
-                                                                workoutSet.weight % 1.0 == 0.0 ->
-                                                                    workoutSet.weight
-                                                                        .toInt()
-                                                                        .toString()
-
-                                                                else -> workoutSet.weight.toString()
-                                                            }
+                                                            weightUnit.formatFromKg(
+                                                                workoutSet.weight
+                                                            )
                                                         )
                                                     }
 
@@ -336,14 +341,15 @@ fun WorkoutScreen(
                                                         val parsedWeight =
                                                             if (normalized.isEmpty()) 0.0
                                                             else normalized.toDoubleOrNull()
+
+                                                        val weightInKg =
+                                                            parsedWeight?.let(weightUnit::toKg)
                                                         if (
-                                                            parsedWeight != null &&
-                                                                parsedWeight != workoutSet.weight
+                                                            weightInKg != null &&
+                                                                weightInKg != workoutSet.weight
                                                         ) {
                                                             workoutViewModel.updateSet(
-                                                                workoutSet.copy(
-                                                                    weight = parsedWeight
-                                                                )
+                                                                workoutSet.copy(weight = weightInKg)
                                                             )
                                                         }
                                                     },
@@ -395,7 +401,7 @@ fun WorkoutScreen(
                                                     },
                                                 )
 
-                                                Text(text = "kg")
+                                                Text(text = weightUnit.symbol)
                                             }
 
                                             Row(
