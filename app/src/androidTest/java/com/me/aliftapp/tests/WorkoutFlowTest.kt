@@ -44,6 +44,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.me.aliftapp.data.local.AppDatabase
 import com.me.aliftapp.data.local.EquipmentType
 import com.me.aliftapp.data.local.MuscleGroup
+import com.me.aliftapp.data.local.preferences.WeightUnit
 import com.me.aliftapp.data.repository.ExerciseRepository
 import com.me.aliftapp.data.repository.UserRepository
 import com.me.aliftapp.data.repository.WorkoutRepository
@@ -566,6 +567,45 @@ class WorkoutFlowTest {
         awaitSetValues(weight = 0.0, reps = 0)
 
         compose.onAllNodes(hasText("---"), useUnmergedTree = true).assertCountEquals(2)
+    }
+
+    @Test
+    fun switchingUnitsConvertsTheDisplayAndPoundEditsPersistAsKilograms() {
+        val sessionId = runBlocking {
+            settings.store.setWeightUnit(WeightUnit.KG)
+            val id = workouts.startNewSession("Push day")
+            workouts.addSetToSession(id, "Bench Press")
+            val set = database.sessionDao().getSessionWithSets(id).first().workoutSets.single()
+            workouts.updateSet(set.copy(weight = 20.0, reps = 8))
+            id
+        }
+        val session = database.sessionDao().getSessionWithSets(sessionId)
+        showScreens(openWorkout = true)
+        awaitText("kg")
+        val weight = compose.onAllNodes(hasSetTextAction(), useUnmergedTree = true)[1]
+        weight.assertTextEquals("20")
+
+        runBlocking { settings.store.setWeightUnit(WeightUnit.LBS) }
+        awaitText("lb")
+        compose.onNodeWithText("kg").assertDoesNotExist()
+        weight.assertTextEquals("44.1")
+        assertEquals(20.0, runBlocking { session.first().workoutSets.single().weight }, 0.0)
+
+        weight.performTextReplacement("100,5")
+        weight.assertTextEquals("100.5")
+        compose.waitUntil(5_000) {
+            val set = workout.workoutState.value?.workoutSets?.singleOrNull()
+            set != null && kotlin.math.abs(set.weight - 45.586033185) < 1e-9
+        }
+        val saved = runBlocking { session.first().workoutSets.single() }
+        assertEquals(45.586033185, saved.weight, 1e-9)
+        assertEquals(8, saved.reps)
+
+        runBlocking { settings.store.setWeightUnit(WeightUnit.KG) }
+        awaitText("kg")
+        compose.onNodeWithText("lb").assertDoesNotExist()
+        weight.assertTextEquals("45.6")
+        assertEquals(saved, runBlocking { session.first().workoutSets.single() })
     }
 
     private val setRow = hasClickAction() and hasText("kg") and hasText("reps")
