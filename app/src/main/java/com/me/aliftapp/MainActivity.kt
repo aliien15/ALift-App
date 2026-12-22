@@ -29,6 +29,7 @@ import com.me.aliftapp.ui.theme.ALiftAppTheme
 import com.me.aliftapp.ui.workout.ActiveWorkoutViewModel
 import com.me.aliftapp.ui.workout.ExerciseSearchViewModel
 import com.me.aliftapp.ui.workout.WorkoutScreen
+import com.me.aliftapp.util.VibrationUtils
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -37,6 +38,7 @@ class MainActivity : ComponentActivity() {
 
         val settingsStore = (application as ALiftApp).appSettingsStore
         val database = (application as ALiftApp).database
+        val context = applicationContext
 
         setContent {
             val settingsViewModel: SettingsViewModel =
@@ -56,7 +58,10 @@ class MainActivity : ComponentActivity() {
                                         database.workoutSetDao(),
                                         database.userDao(),
                                     )
-                                return ActiveWorkoutViewModel(repository, settingsStore) as T
+                                return ActiveWorkoutViewModel(repository, settingsStore) {
+                                    VibrationUtils.vibrate(context)
+                                }
+                                    as T
                             }
                         }
                 )

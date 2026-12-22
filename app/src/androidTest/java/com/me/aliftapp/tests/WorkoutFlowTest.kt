@@ -77,6 +77,7 @@ class WorkoutFlowTest {
     private lateinit var workouts: WorkoutRepository
     private lateinit var main: MainScreenViewModel
     private lateinit var workout: ActiveWorkoutViewModel
+    private var restCompletionCount = 0
     private lateinit var search: ExerciseSearchViewModel
 
     @Before
@@ -92,7 +93,7 @@ class WorkoutFlowTest {
             WorkoutRepository(database.sessionDao(), database.workoutSetDao(), database.userDao())
         val users = UserRepository(database.userDao(), database.sessionDao())
         main = MainScreenViewModel(workouts, users, settings.store)
-        workout = ActiveWorkoutViewModel(workouts, settings.store)
+        workout = ActiveWorkoutViewModel(workouts, settings.store) { restCompletionCount++ }
         search = ExerciseSearchViewModel(ExerciseRepository(database.exerciseDao()))
         runBlocking {
             database
@@ -433,6 +434,36 @@ class WorkoutFlowTest {
             showingWorkout = false
         }
         compose.runOnIdle { assertFalse(hostView.keepScreenOn) }
+    }
+
+    @Test
+    fun completingASetWithZeroRestDoesNotStartATimerOrRequestVibration() {
+        runBlocking {
+            settings.store.setRestTimer(0)
+            settings.store.setAutoStartRestTimer(true)
+            settings.store.setVibrateOnceRestIsOver(true)
+            val id = workouts.startNewSession("Push day")
+            workouts.addSetToSession(id, "Bench Press")
+        }
+
+        showScreens(openWorkout = true)
+        compose.waitUntil(5_000) {
+            workout.settingsState.value?.let {
+                it.restTimerSeconds == 0 && it.autoStartRestTimer && it.vibrateOnceRestIsOver
+            } == true
+        }
+        awaitText("reps")
+        compose.onNode(setRow).performClick()
+        compose.waitUntil(5_000) {
+            workout.workoutState.value?.workoutSets?.singleOrNull()?.isCompleted == true
+        }
+
+        compose.onNode(hasText("Rest ", substring = true)).assertDoesNotExist()
+        compose.runOnIdle {
+            assertFalse(workout.isRestTimerActive.value)
+            assertEquals(0, workout.restTimeRemaining.value)
+            assertEquals(0, restCompletionCount)
+        }
     }
 
     @Test
