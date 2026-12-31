@@ -47,7 +47,6 @@ fun OverflowMenu(
                 val contentColor =
                     when {
                         item.isDestructive -> MaterialTheme.colorScheme.error
-                        item.isSelected -> MaterialTheme.colorScheme.primary
                         else -> MaterialTheme.colorScheme.onSurfaceVariant
                     }
 
