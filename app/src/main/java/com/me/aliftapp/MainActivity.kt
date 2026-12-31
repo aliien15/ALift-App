@@ -1,15 +1,17 @@
 package com.me.aliftapp
 
+import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.foundation.background
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -45,6 +47,17 @@ class MainActivity : ComponentActivity() {
                 viewModel(factory = SettingsViewModel.provideFactory(settingsStore))
 
             val settings by settingsViewModel.settingsState.collectAsStateWithLifecycle()
+
+            LaunchedEffect(settings.isDarkMode) {
+                val barStyle =
+                    if (settings.isDarkMode) {
+                        SystemBarStyle.dark(Color.TRANSPARENT)
+                    } else {
+                        SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+                    }
+
+                enableEdgeToEdge(statusBarStyle = barStyle, navigationBarStyle = barStyle)
+            }
 
             val workoutViewModel: ActiveWorkoutViewModel =
                 viewModel(
