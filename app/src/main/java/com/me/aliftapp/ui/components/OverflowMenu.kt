@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -17,16 +18,23 @@ data class OverflowMenuItem(
     val icon: ImageVector? = null,
     val isDestructive: Boolean = false,
     val enabled: Boolean = true,
+    val isSelected: Boolean = false,
 )
 
 @Composable
-fun OverflowMenu(items: List<OverflowMenuItem>, modifier: Modifier = Modifier) {
+fun OverflowMenu(
+    items: List<OverflowMenuItem>,
+    modifier: Modifier = Modifier,
+    trigger: @Composable (onClick: () -> Unit) -> Unit = { onClick ->
+        IconButton(onClick = onClick) {
+            Icon(imageVector = Icons.Default.MoreVert, contentDescription = "Show more options")
+        }
+    },
+) {
     var expanded by remember { mutableStateOf(false) }
 
     Box(modifier = modifier) {
-        IconButton(onClick = { expanded = true }) {
-            Icon(imageVector = Icons.Default.MoreVert, contentDescription = "Show more options")
-        }
+        trigger { expanded = true }
 
         DropdownMenu(
             expanded = expanded,
@@ -37,10 +45,10 @@ fun OverflowMenu(items: List<OverflowMenuItem>, modifier: Modifier = Modifier) {
         ) {
             for (item in items) {
                 val contentColor =
-                    if (item.isDestructive) {
-                        MaterialTheme.colorScheme.error
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
+                    when {
+                        item.isDestructive -> MaterialTheme.colorScheme.error
+                        item.isSelected -> MaterialTheme.colorScheme.primary
+                        else -> MaterialTheme.colorScheme.onSurfaceVariant
                     }
 
                 DropdownMenuItem(
@@ -52,10 +60,17 @@ fun OverflowMenu(items: List<OverflowMenuItem>, modifier: Modifier = Modifier) {
                         } else {
                             null
                         },
+                    trailingIcon =
+                        if (item.isSelected) {
+                            { Icon(imageVector = Icons.Default.Check, contentDescription = null) }
+                        } else {
+                            null
+                        },
                     colors =
                         MenuDefaults.itemColors(
                             textColor = contentColor,
                             leadingIconColor = contentColor,
+                            trailingIconColor = contentColor,
                         ),
                     onClick = {
                         expanded = false
