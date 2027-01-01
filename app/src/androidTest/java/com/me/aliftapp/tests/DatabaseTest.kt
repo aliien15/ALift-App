@@ -334,7 +334,7 @@ class DatabaseTest {
 
     @Test
     fun recentSessionsAreLimitedAndOrderedByEndTimeWithTheirSets() = runTest {
-        val recentSessions = workoutSetDao.getThreeMostRecentSessions()
+        val recentSessions = workoutSetDao.getMostRecentSessions()
         assertEquals(emptyList<SessionWithSets>(), recentSessions.first())
 
         val (sessionId, otherSessionId) = insertSessionsWithSets()
@@ -345,17 +345,20 @@ class DatabaseTest {
         sessionDao.updateSession(newest.session)
         sessionDao.updateSession(oldest.session)
 
-        val middle = oldest.session.copy(sessionId = 0, endTimestamp = 5000L)
-        val earlier = oldest.session.copy(sessionId = 0, endTimestamp = 4000L)
-        val middleId = sessionDao.insertSession(middle)
-        val earlierId = sessionDao.insertSession(earlier)
+        val added =
+            listOf(2000L, 5000L, 1000L, 4000L).associateWith { endTime ->
+                val session = oldest.session.copy(sessionId = 0, endTimestamp = endTime)
+                session.copy(sessionId = sessionDao.insertSession(session))
+            }
 
         val result = recentSessions.first()
         assertEquals(
             listOf(
                 newest.session,
-                middle.copy(sessionId = middleId),
-                earlier.copy(sessionId = earlierId),
+                added.getValue(5000L),
+                added.getValue(4000L),
+                oldest.session,
+                added.getValue(2000L),
             ),
             result.map { it.session },
         )

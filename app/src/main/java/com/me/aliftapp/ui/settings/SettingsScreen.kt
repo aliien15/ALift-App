@@ -58,6 +58,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.me.aliftapp.data.local.preferences.Theme
 import com.me.aliftapp.data.local.preferences.WeightUnit
+import com.me.aliftapp.ui.components.CardDivider
 import com.me.aliftapp.ui.components.ConfirmationDialog
 import com.me.aliftapp.ui.components.OverflowMenu
 import com.me.aliftapp.ui.components.OverflowMenuItem
@@ -117,7 +118,7 @@ fun SettingsScreen(viewModel: SettingsViewModel, onNavigateBack: () -> Unit) {
                     onOptionSelected = viewModel::setWeightUnit,
                 )
 
-                SettingsDivider()
+                CardDivider(horizontalPadding = 16.dp)
 
                 SettingRow(
                     label = "Rest Timer",
@@ -158,7 +159,7 @@ fun SettingsScreen(viewModel: SettingsViewModel, onNavigateBack: () -> Unit) {
                     }
                 }
 
-                SettingsDivider()
+                CardDivider(horizontalPadding = 16.dp)
 
                 SwitchSettingRow(
                     label = "Auto-Start Rest Timer",
@@ -168,7 +169,7 @@ fun SettingsScreen(viewModel: SettingsViewModel, onNavigateBack: () -> Unit) {
                     onCheckedChange = viewModel::setAutoStartRestTimer,
                 )
 
-                SettingsDivider()
+                CardDivider(horizontalPadding = 16.dp)
 
                 SwitchSettingRow(
                     label = "Vibrate on Rest Completion",
@@ -190,7 +191,7 @@ fun SettingsScreen(viewModel: SettingsViewModel, onNavigateBack: () -> Unit) {
                     onOptionSelected = viewModel::setTheme,
                 )
 
-                SettingsDivider()
+                CardDivider(horizontalPadding = 16.dp)
 
                 SwitchSettingRow(
                     label = "Keep Screen Awake",
@@ -200,7 +201,7 @@ fun SettingsScreen(viewModel: SettingsViewModel, onNavigateBack: () -> Unit) {
                     onCheckedChange = viewModel::setKeepScreenAwake,
                 )
 
-                SettingsDivider()
+                CardDivider(horizontalPadding = 16.dp)
 
                 SwitchSettingRow(
                     label = "Week Starts on Monday",
@@ -279,14 +280,6 @@ private fun SettingsSection(
             content = content,
         )
     }
-}
-
-@Composable
-private fun SettingsDivider() {
-    HorizontalDivider(
-        modifier = Modifier.padding(horizontal = 16.dp),
-        color = MaterialTheme.colorScheme.outlineVariant,
-    )
 }
 
 @Composable

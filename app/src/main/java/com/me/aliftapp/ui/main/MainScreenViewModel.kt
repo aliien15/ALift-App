@@ -28,7 +28,7 @@ class MainScreenViewModel(
 ) : ViewModel() {
     val threeMostRecentWorkouts: StateFlow<List<SessionWithSets>> =
         workoutRepository
-            .getThreeMostRecentSessions()
+            .getMostRecentSessions()
             .stateIn(
                 scope = viewModelScope,
                 started = SharingStarted.WhileSubscribed(5000),

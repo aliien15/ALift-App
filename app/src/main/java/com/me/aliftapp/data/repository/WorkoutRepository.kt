@@ -97,8 +97,7 @@ class WorkoutRepository(
         workoutSetDao.deleteWorkoutSetById(setId)
     }
 
-    fun getThreeMostRecentSessions(): Flow<List<SessionWithSets>> =
-        workoutSetDao.getThreeMostRecentSessions()
+    fun getMostRecentSessions(): Flow<List<SessionWithSets>> = workoutSetDao.getMostRecentSessions()
 
     suspend fun swapExercise(sessionId: Long, oldExerciseName: String, newExerciseName: String) {
         workoutSetDao.swapExercise(sessionId, oldExerciseName, newExerciseName)
