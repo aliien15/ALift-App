@@ -30,9 +30,9 @@ interface WorkoutSetDao {
 
     @Transaction
     @Query(
-        "SELECT * FROM workout_session WHERE endTimestamp IS NOT NULL ORDER BY endTimestamp DESC LIMIT 3"
+        "SELECT * FROM workout_session WHERE endTimestamp IS NOT NULL ORDER BY endTimestamp DESC LIMIT 5"
     )
-    fun getThreeMostRecentSessions(): Flow<List<SessionWithSets>>
+    fun getMostRecentSessions(): Flow<List<SessionWithSets>>
 
     @Transaction
     suspend fun swapExercise(sessionId: Long, oldExerciseName: String, newExerciseName: String) {
