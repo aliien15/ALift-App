@@ -20,6 +20,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.lifecycle.viewModelScope
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.me.aliftapp.data.local.preferences.AppSettings
+import com.me.aliftapp.data.local.preferences.Theme
 import com.me.aliftapp.data.local.preferences.WeightUnit
 import com.me.aliftapp.ui.settings.SettingsScreen
 import com.me.aliftapp.ui.settings.SettingsViewModel
@@ -92,11 +93,27 @@ class SettingsScreenTest {
     }
 
     @Test
+    fun themeDropdownOffersAndAppliesLightDarkAndSystem() {
+        showSettings()
+        val inMenu = hasAnyAncestor(isPopup())
+        for ((current, next) in
+            listOf("Light" to Theme.DARK, "Dark" to Theme.SYSTEM, "System" to Theme.LIGHT)) {
+            compose.onNode(hasText(current) and hasClickAction()).performScrollTo().performClick()
+            for (label in listOf("Light", "Dark", "System")) {
+                compose.onNode(hasText(label) and inMenu).assertIsDisplayed()
+            }
+            compose.onNode(hasText(next.displayName) and inMenu).performClick()
+            compose.waitUntil(5_000) { viewModel.settingsState.value.theme == next }
+            compose.onNode(hasText(next.displayName) and hasClickAction()).assertIsDisplayed()
+        }
+    }
+
+    @Test
     fun resetRequiresConfirmationAndRestoresDefaults() {
         runBlocking {
             settings.store.setRestTimer(135)
             settings.store.setWeightUnit(WeightUnit.LBS)
-            settings.store.setDarkMode(true)
+            settings.store.setTheme(Theme.DARK)
         }
         showSettings()
         awaitText("135s")
@@ -124,7 +141,6 @@ class SettingsScreenTest {
             listOf(
                 { it.copy(autoStartRestTimer = false) },
                 { it.copy(vibrateOnceRestIsOver = false) },
-                { it.copy(isDarkMode = true) },
                 { it.copy(keepScreenAwake = true) },
                 { it.copy(weekStartOnMonday = true) },
             )

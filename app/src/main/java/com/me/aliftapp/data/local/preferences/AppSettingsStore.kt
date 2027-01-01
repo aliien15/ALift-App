@@ -17,7 +17,7 @@ class AppSettingsStore internal constructor(private val dataStore: DataStore<Pre
     constructor(context: Context) : this(context.dataStore)
 
     private object PreferencesKeys {
-        val IS_DARK_MODE = booleanPreferencesKey("is_dark_mode")
+        val THEME = stringPreferencesKey("is_dark_mode")
         val WEIGHT_UNIT = stringPreferencesKey("weight_unit")
         val REST_TIMER = intPreferencesKey("rest_timer")
         val KEEP_SCREEN_AWAKE = booleanPreferencesKey("keep_screen_awake")
@@ -28,8 +28,16 @@ class AppSettingsStore internal constructor(private val dataStore: DataStore<Pre
 
     val settingsFlow: Flow<AppSettings> =
         dataStore.data.map { preferences ->
-            val isDarkMode =
-                preferences[PreferencesKeys.IS_DARK_MODE] ?: AppSettings.DEFAULT_DARK_MODE
+            // Earlier versions stored a Boolean under the same preference key.
+            val theme =
+                when (val storedTheme = preferences.asMap()[PreferencesKeys.THEME]) {
+                    true -> Theme.DARK
+                    false -> Theme.LIGHT
+                    is String ->
+                        Theme.entries.firstOrNull { it.name == storedTheme }
+                            ?: AppSettings.DEFAULT_THEME
+                    else -> AppSettings.DEFAULT_THEME
+                }
             val weightUnitString =
                 preferences[PreferencesKeys.WEIGHT_UNIT] ?: AppSettings.DEFAULT_WEIGHT_UNIT.name
             val weightUnit =
@@ -54,7 +62,7 @@ class AppSettingsStore internal constructor(private val dataStore: DataStore<Pre
                     ?: AppSettings.DEFAULT_WEEK_START_ON_MONDAY
 
             AppSettings(
-                isDarkMode,
+                theme,
                 weightUnit,
                 restTimer,
                 keepScreenAwake,
@@ -68,8 +76,8 @@ class AppSettingsStore internal constructor(private val dataStore: DataStore<Pre
         dataStore.edit { preferences -> preferences.clear() }
     }
 
-    suspend fun setDarkMode(darkMode: Boolean) {
-        dataStore.edit { preferences -> preferences[PreferencesKeys.IS_DARK_MODE] = darkMode }
+    suspend fun setTheme(theme: Theme) {
+        dataStore.edit { preferences -> preferences[PreferencesKeys.THEME] = theme.name }
     }
 
     suspend fun setWeightUnit(weightUnit: WeightUnit) {

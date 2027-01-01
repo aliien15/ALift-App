@@ -1,9 +1,11 @@
 package com.me.aliftapp.tests
 
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.me.aliftapp.data.local.preferences.AppSettings
+import com.me.aliftapp.data.local.preferences.Theme
 import com.me.aliftapp.data.local.preferences.WeightUnit
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -34,7 +36,7 @@ class SettingsTest {
     fun emptyStoreUsesDocumentedDefaults() = runTest {
         assertEquals(
             AppSettings(
-                isDarkMode = false,
+                theme = Theme.LIGHT,
                 weightUnit = WeightUnit.KG,
                 restTimerSeconds = 90,
                 keepScreenAwake = false,
@@ -49,7 +51,7 @@ class SettingsTest {
     @Test
     fun settingsSurviveReopeningAndCanBeResetTogether() = runTest {
         val settings = fixture.store
-        settings.setDarkMode(true)
+        settings.setTheme(Theme.DARK)
         settings.setWeightUnit(WeightUnit.LBS)
         settings.setRestTimer(180)
         settings.setKeepScreenAwake(true)
@@ -63,7 +65,7 @@ class SettingsTest {
 
         assertEquals(
             AppSettings(
-                isDarkMode = true,
+                theme = Theme.DARK,
                 weightUnit = WeightUnit.LBS,
                 restTimerSeconds = 180,
                 keepScreenAwake = true,
@@ -76,6 +78,33 @@ class SettingsTest {
 
         reopened.setAllSettingsToDefault()
         assertEquals(AppSettings(), reopened.settingsFlow.first())
+    }
+
+    @Test
+    fun legacyDarkModePreferencesAreReadAndCanBeReplaced() = runTest {
+        val legacyKey = booleanPreferencesKey("is_dark_mode")
+        for ((dark, theme) in listOf(false to Theme.LIGHT, true to Theme.DARK)) {
+            fixture.preferences.edit { it[legacyKey] = dark }
+            assertEquals(theme, fixture.store.settingsFlow.first().theme)
+        }
+
+        fixture.store.setTheme(Theme.SYSTEM)
+        assertEquals(Theme.SYSTEM, fixture.store.settingsFlow.first().theme)
+        assertEquals(
+            "SYSTEM",
+            fixture.preferences.data.first()[stringPreferencesKey("is_dark_mode")],
+        )
+    }
+
+    @Test
+    fun unknownStoredThemeFallsBackWithoutLosingOtherSettings() = runTest {
+        fixture.preferences.edit { it[stringPreferencesKey("is_dark_mode")] = "UNKNOWN" }
+        fixture.store.setRestTimer(45)
+
+        assertEquals(
+            AppSettings(theme = Theme.LIGHT, restTimerSeconds = 45),
+            fixture.store.settingsFlow.first(),
+        )
     }
 
     @Test
