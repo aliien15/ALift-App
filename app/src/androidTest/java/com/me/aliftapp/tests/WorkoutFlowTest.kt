@@ -8,6 +8,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
@@ -20,6 +22,7 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasParent
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -44,6 +47,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.me.aliftapp.data.local.AppDatabase
 import com.me.aliftapp.data.local.EquipmentType
 import com.me.aliftapp.data.local.MuscleGroup
+import com.me.aliftapp.data.local.WorkoutSet
 import com.me.aliftapp.data.local.preferences.WeightUnit
 import com.me.aliftapp.data.repository.ExerciseRepository
 import com.me.aliftapp.data.repository.UserRepository
@@ -54,6 +58,9 @@ import com.me.aliftapp.ui.workout.ActiveWorkoutViewModel
 import com.me.aliftapp.ui.workout.ExerciseFilter
 import com.me.aliftapp.ui.workout.ExerciseSearchViewModel
 import com.me.aliftapp.ui.workout.WorkoutScreen
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -119,6 +126,9 @@ class WorkoutFlowTest {
     @Test
     fun startingLoggingAndFinishingAWorkoutUpdatesHistoryAndStats() {
         showScreens()
+        scrollMainToText("No completed workouts yet.")
+        compose.onNodeWithText("No completed workouts yet.").assertIsDisplayed()
+        scrollMainToText("Start Empty Workout")
         compose.onNodeWithText("Start Empty Workout").performClick()
         compose.waitUntil(5_000) { workout.workoutState.value != null }
 
@@ -172,8 +182,103 @@ class WorkoutFlowTest {
         compose.onNodeWithText("Start Empty Workout").assertIsDisplayed()
         compose.onNodeWithText("Total Workouts: 1").assertExists()
         compose.onNodeWithText("Total Unique Exercises: 1").assertExists()
-        compose.onNode(hasScrollAction()).performScrollToNode(hasText("1 exercise • 1 set"))
-        compose.onNodeWithText("1 exercise • 1 set").assertIsDisplayed()
+        scrollMainToText("1 Set")
+        compose.onNodeWithText("Exercise").assertIsDisplayed()
+        compose.onNodeWithText("Set").assertIsDisplayed()
+        compose.onNodeWithText("1 Set").assertIsDisplayed()
+        compose.onNodeWithText("Bench Press").assertIsDisplayed()
+        compose.onAllNodes(hasText("---")).assertCountEquals(4)
+    }
+
+    @Test
+    fun recentWorkoutCardsShowSummariesAndSwipeThroughFiveWorkouts() {
+        val start = 1_700_000_000_000L
+        runBlocking {
+            val exercises = listOf("Bench Press", "Squat", "Row", "Curl", "Lunge")
+            val olderExercises = listOf("Deadlift", "Pull-up", "Dip", "Calf Raise")
+            database
+                .exerciseDao()
+                .insertAllExercises(
+                    (exercises.drop(2) + olderExercises).map { exerciseFixture(it) }
+                )
+            val sessions = database.sessionDao()
+            for (index in 1..6) {
+                val name = if (index == 6) " " else "History $index"
+                val id = workouts.startNewSession(name)
+                val session = checkNotNull(sessions.getSessionById(id))
+                val workoutStart = start - (6 - index) * 86_400_000L
+                sessions.updateSession(
+                    session.copy(startTimestamp = workoutStart, endTimestamp = workoutStart + 1000)
+                )
+                val workoutExercises =
+                    when (index) {
+                        6 -> exercises
+                        5 -> olderExercises
+                        else -> emptyList()
+                    }
+                val sets =
+                    workoutExercises.mapIndexed { order, exercise ->
+                        WorkoutSet(
+                            sessionId = id,
+                            exerciseName = exercise,
+                            setOrder = 1,
+                            exerciseOrder = order + 1,
+                            weight = 10.0,
+                            reps = 2,
+                            isCompleted = true,
+                        )
+                    }
+                for (set in sets) database.workoutSetDao().insertWorkoutSet(set)
+                if (index == 6) {
+                    database
+                        .workoutSetDao()
+                        .insertWorkoutSet(sets.first().copy(setOrder = 2, weight = 5.0, reps = 3))
+                }
+            }
+        }
+
+        showScreens()
+        compose.waitUntil(5_000) { main.threeMostRecentWorkouts.value.size == 5 }
+        scrollMainToText("+2 more exercises")
+        compose.onNodeWithText("Workout").assertIsDisplayed()
+        val date = SimpleDateFormat("MMM d", Locale.getDefault()).format(Date(start))
+        compose.onNodeWithText(date).assertIsDisplayed()
+        compose.onNodeWithText("115 KG").assertIsDisplayed()
+        compose
+            .onNode(hasText("5") and hasParent(hasAnyDescendant(hasText("Exercises"))))
+            .assertIsDisplayed()
+        compose
+            .onNode(hasText("6") and hasParent(hasAnyDescendant(hasText("Sets"))))
+            .assertIsDisplayed()
+        compose.onNodeWithText("2 Sets").assertIsDisplayed()
+        for (exercise in listOf("Bench Press", "Squat", "Row")) {
+            compose.onNodeWithText(exercise).assertIsDisplayed()
+        }
+        compose.onNodeWithText("Curl").assertDoesNotExist()
+        compose.onNodeWithText("Lunge").assertDoesNotExist()
+        compose.onAllNodes(hasText("View") and hasClickAction())[0].assertIsDisplayed()
+
+        runBlocking { settings.store.setWeightUnit(WeightUnit.LBS) }
+        awaitText("253.5 LBS")
+        compose.onNodeWithText("253.5 LBS").assertIsDisplayed()
+
+        val pager =
+            compose.onNode(
+                SemanticsMatcher.keyIsDefined(SemanticsProperties.HorizontalScrollAxisRange)
+            )
+        for (index in 5 downTo 1) {
+            pager.performTouchInput { swipeLeft(startX = width * 0.8f, endX = width * 0.15f) }
+            if (index > 1) compose.onNodeWithText("History $index").assertIsDisplayed()
+            if (index == 5) compose.onNodeWithText("+1 more exercise").assertIsDisplayed()
+        }
+        compose.onNodeWithText("History 2").assertIsDisplayed()
+        compose.onNodeWithText("History 1").assertDoesNotExist()
+    }
+
+    private fun scrollMainToText(text: String) {
+        compose
+            .onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange))
+            .performScrollToNode(hasText(text))
     }
 
     @Test
@@ -397,10 +502,7 @@ class WorkoutFlowTest {
         compose.onNodeWithText("Discard").performClick()
         awaitText("Start Empty Workout")
         assertNull(runBlocking { workouts.getActiveSessionStream().first() })
-        assertEquals(
-            emptyList<Any>(),
-            runBlocking { workouts.getThreeMostRecentSessions().first() },
-        )
+        assertEquals(emptyList<Any>(), runBlocking { workouts.getMostRecentSessions().first() })
     }
 
     @Test

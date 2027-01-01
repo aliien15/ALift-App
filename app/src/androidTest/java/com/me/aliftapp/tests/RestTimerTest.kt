@@ -162,7 +162,7 @@ class RestTimerTest {
 
             assertCancelledRestEvenAfterDeadline()
             repository.getActiveSessionStream().first { it == null }
-            val finished = repository.getThreeMostRecentSessions().first().single().session
+            val finished = repository.getMostRecentSessions().first().single().session
             assertEquals(session.sessionId, finished.sessionId)
             assertTrue(finished.endTimestamp != null)
         }

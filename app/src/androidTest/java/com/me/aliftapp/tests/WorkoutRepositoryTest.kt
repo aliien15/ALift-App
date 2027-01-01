@@ -240,7 +240,7 @@ class WorkoutRepositoryTest {
 
         assertNull(repository.getActiveSessionStream().first())
         assertNull(database.sessionDao().getSessionById(activeId))
-        val recent = repository.getThreeMostRecentSessions().first().single()
+        val recent = repository.getMostRecentSessions().first().single()
         assertEquals(previousId, recent.session.sessionId)
         assertEquals(previous.workoutSets, recent.workoutSets)
     }
@@ -288,12 +288,12 @@ class WorkoutRepositoryTest {
         repository.finishSession(completed)
         repository.startNewSession("Still training")
 
-        val recent = repository.getThreeMostRecentSessions().first()
+        val recent = repository.getMostRecentSessions().first()
         assertEquals(listOf(completedId), recent.map { it.session.sessionId })
     }
 
     @Test
-    fun recentSessionsReturnsThreeWorkoutsInDescendingFinishOrder() = runTest {
+    fun recentSessionsReturnsFiveWorkoutsInDescendingFinishOrder() = runTest {
         val sessionId = startSession()
         repository.addSetToSession(sessionId, "Bench Press")
         val active = checkNotNull(repository.getActiveSessionStream().first())
@@ -301,14 +301,14 @@ class WorkoutRepositoryTest {
         val newest = active.session.copy(startTimestamp = 1000L, endTimestamp = 5000L)
         sessionDao.updateSession(newest)
         val earlierIds =
-            listOf(2000L, 4000L, 3000L).map { endTime ->
+            listOf(2000L, 4000L, 1500L, 3000L, 2500L).map { endTime ->
                 sessionDao.insertSession(newest.copy(sessionId = 0, endTimestamp = endTime))
             }
 
-        val recent = repository.getThreeMostRecentSessions().first()
+        val recent = repository.getMostRecentSessions().first()
 
         assertEquals(
-            listOf(sessionId, earlierIds[1], earlierIds[2]),
+            listOf(sessionId, earlierIds[1], earlierIds[3], earlierIds[4], earlierIds[0]),
             recent.map { it.session.sessionId },
         )
         assertEquals(active.workoutSets, recent.first().workoutSets)
