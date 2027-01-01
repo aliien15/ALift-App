@@ -9,6 +9,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -20,6 +21,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import com.me.aliftapp.data.local.preferences.Theme
 import com.me.aliftapp.data.repository.ExerciseRepository
 import com.me.aliftapp.data.repository.UserRepository
 import com.me.aliftapp.data.repository.WorkoutRepository
@@ -48,9 +50,16 @@ class MainActivity : ComponentActivity() {
 
             val settings by settingsViewModel.settingsState.collectAsStateWithLifecycle()
 
-            LaunchedEffect(settings.isDarkMode) {
+            val isDarkMode =
+                when (settings.theme) {
+                    Theme.LIGHT -> false
+                    Theme.DARK -> true
+                    Theme.SYSTEM -> isSystemInDarkTheme()
+                }
+
+            LaunchedEffect(isDarkMode) {
                 val barStyle =
-                    if (settings.isDarkMode) {
+                    if (isDarkMode) {
                         SystemBarStyle.dark(Color.TRANSPARENT)
                     } else {
                         SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
@@ -115,7 +124,7 @@ class MainActivity : ComponentActivity() {
                         }
                 )
 
-            ALiftAppTheme(darkTheme = settings.isDarkMode) {
+            ALiftAppTheme(darkTheme = isDarkMode) {
                 val navController = rememberNavController()
                 NavHost(
                     navController = navController,

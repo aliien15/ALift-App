@@ -56,6 +56,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.me.aliftapp.data.local.preferences.Theme
 import com.me.aliftapp.data.local.preferences.WeightUnit
 import com.me.aliftapp.ui.components.ConfirmationDialog
 import com.me.aliftapp.ui.components.OverflowMenu
@@ -179,12 +180,14 @@ fun SettingsScreen(viewModel: SettingsViewModel, onNavigateBack: () -> Unit) {
             }
 
             SettingsSection(title = "Display & System") {
-                SwitchSettingRow(
-                    label = "Dark Mode",
-                    description = "Always-on dark appearance",
+                DropdownSettingRow(
+                    label = "Theme",
+                    description = "Set the application appearance",
                     imageVector = Icons.Default.DarkMode,
-                    isChecked = settings.isDarkMode,
-                    onCheckedChange = viewModel::setDarkMode,
+                    options = Theme.entries,
+                    selected = settings.theme,
+                    optionLabel = Theme::displayName,
+                    onOptionSelected = viewModel::setTheme,
                 )
 
                 SettingsDivider()

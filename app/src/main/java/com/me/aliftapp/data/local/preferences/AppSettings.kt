@@ -1,7 +1,7 @@
 package com.me.aliftapp.data.local.preferences
 
 data class AppSettings(
-    val isDarkMode: Boolean = DEFAULT_DARK_MODE,
+    val theme: Theme = DEFAULT_THEME,
     val weightUnit: WeightUnit = DEFAULT_WEIGHT_UNIT,
     val restTimerSeconds: Int = DEFAULT_REST_TIMER_SECONDS,
     val keepScreenAwake: Boolean = DEFAULT_KEEP_SCREEN_AWAKE,
@@ -10,8 +10,8 @@ data class AppSettings(
     val weekStartOnMonday: Boolean = DEFAULT_WEEK_START_ON_MONDAY,
 ) {
     companion object {
-        const val DEFAULT_DARK_MODE = false
-        val DEFAULT_WEIGHT_UNIT = WeightUnit.KG // basically a const
+        val DEFAULT_THEME = Theme.LIGHT
+        val DEFAULT_WEIGHT_UNIT = WeightUnit.KG
         const val DEFAULT_REST_TIMER_SECONDS = 90
         const val DEFAULT_KEEP_SCREEN_AWAKE = false
         const val DEFAULT_AUTO_START_REST_TIMER = true

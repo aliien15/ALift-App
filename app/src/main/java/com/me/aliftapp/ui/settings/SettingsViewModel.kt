@@ -7,6 +7,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.me.aliftapp.data.local.preferences.AppSettings
 import com.me.aliftapp.data.local.preferences.AppSettingsStore
+import com.me.aliftapp.data.local.preferences.Theme
 import com.me.aliftapp.data.local.preferences.WeightUnit
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -22,8 +23,8 @@ class SettingsViewModel(private val settings: AppSettingsStore) : ViewModel() {
             initialValue = AppSettings(),
         )
 
-    fun setDarkMode(isDark: Boolean) {
-        viewModelScope.launch { settings.setDarkMode(isDark) }
+    fun setTheme(theme: Theme) {
+        viewModelScope.launch { settings.setTheme(theme) }
     }
 
     fun setWeightUnit(weightUnit: WeightUnit) {
